@@ -1,0 +1,17 @@
+[
+  {
+    "listing_id": "CSV_001",
+    "message_id": "MSG_001",
+    "text": "Cooking is okay. Visitors are fine before 10pm. Utilities are around $80. Laundry twice a week. You can use one shelf in the fridge. Bathroom is shared by 3 people. Deposit is two months. I will send a newer room photo tonight."
+  },
+  {
+    "listing_id": "CSV_002",
+    "message_id": "MSG_002",
+    "text": "The room is still available. Cooking is allowed and visitors are allowed. Utilities are separate. Laundry twice a week. Fridge has half shelf."
+  },
+  {
+    "listing_id": "CSV_003",
+    "message_id": "MSG_003",
+    "text": "Cooking allowed. Visitors need approval. Bathroom is shared by 4 people. Deposit is two months."
+  }
+]
