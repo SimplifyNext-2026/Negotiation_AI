@@ -16,28 +16,30 @@ data               Approved CSV seed and simulator replies
 architecture.md    Product and system architecture source of truth
 ```
 
-## Backend Setup
+## Setup
 
 ```bash
-cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-cd ..
-python -m uvicorn backend.app.main:app --reload
+npm install
+npm run setup:backend
 ```
 
-The API runs at `http://127.0.0.1:8000`.
-
-## Frontend Setup
+## Run Both Apps
 
 ```bash
-cd frontend
-npm install
 npm run dev
 ```
 
-The frontend runs at `http://127.0.0.1:3000`.
+The root dev command starts both services:
+
+- Backend API: `http://127.0.0.1:8000`
+- Frontend: `http://127.0.0.1:3000`
+
+## Run Separately
+
+```bash
+npm run dev:backend
+npm run dev:frontend
+```
 
 ## Useful API Calls
 
