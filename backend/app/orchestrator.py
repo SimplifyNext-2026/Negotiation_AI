@@ -6,11 +6,12 @@ from backend.app.agents.requirement_agent import (
     parse_max_budget_followup,
     parse_requirement,
 )
-from backend.app.domain.listing import Listing
-from backend.app.domain.search_policy import merge_search_policies
+from backend.app.domain.listing import Listing, ListingCard
+from backend.app.domain.search_policy import UserSearchPolicy, merge_search_policies
 from backend.app.outreach.outreach_manager import prepare_outreach
 from backend.app.persistence.database import store
 from backend.app.property.filter import filter_listings
+from backend.app.property.card_view import build_listing_cards
 from backend.app.property.ranker import rank_listings
 
 
@@ -72,13 +73,32 @@ def handle_chat(session_id: str, message: str) -> dict:
         "session_id": session_id,
         "policy": policy,
         "reply": f"{len(ranked)} approved listings match the basic requirements. The top {min(5, len(ranked))} are ready for outreach.",
-        "listings": ranked[:5],
+        "listings": _listing_cards(ranked[:5]),
         "activity": ["Approved CSV checked", f"{len(ranked)} listings matched", f"{min(5, len(ranked))} outreach candidates selected"],
     }
 
 
-def list_session_listings() -> list[Listing]:
-    return rank_listings(list(store.listings.values()), parse_requirement(""))
+def list_session_listings(session_id: str | None = None) -> list[ListingCard]:
+    listings = list(store.listings.values())
+    if session_id is not None:
+        policy = store.search_policies.get(session_id)
+        if policy is None or policy.needs_max_budget:
+            return []
+        listings = filter_listings(listings, policy)
+    else:
+        policy = UserSearchPolicy()
+
+    return _listing_cards(rank_listings(listings, policy))
+
+
+def _listing_cards(listings: list[Listing]) -> list[ListingCard]:
+    return build_listing_cards(
+        listings,
+        raw_rows=store.raw_rows,
+        contacts=store.contacts,
+        facts=store.facts,
+        outreach=store.outreach,
+    )
 
 
 def start_outreach(listing_ids: list[str]) -> dict:

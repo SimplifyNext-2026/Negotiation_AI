@@ -28,6 +28,38 @@ export type DemoListing = {
   reasons: string[];
 };
 
+export type ListingCard = {
+  rank: number;
+  listing_id: string;
+  title: string;
+  source_url: string;
+  photo: string | null;
+  monthly_rent: number;
+  currency: string;
+  deposit_amount: number | null;
+  deposit_basis: string;
+  address: string;
+  nearest_mrt: string;
+  mrt_minutes: number | null;
+  room_type: string;
+  bathrooms: number | null;
+  cooking: string;
+  visitors: string;
+  utility: string;
+  laundry: string;
+  fridge: string;
+  shared_bathroom: string;
+  photos_status: string;
+  contact_name: string;
+  answer_progress: number;
+  answer_total: number;
+  last_updated: string;
+  status_label: string;
+  filter_tags: string[];
+  score: number;
+  reasons: string[];
+};
+
 export type ImportSummary = {
   status: "ready" | "partial";
   import_id: string;
@@ -73,7 +105,7 @@ export type ChatResponse = {
   session_id: string;
   policy: UserSearchPolicy;
   reply: string;
-  listings: unknown[];
+  listings: ListingCard[];
   activity: string[];
 };
 

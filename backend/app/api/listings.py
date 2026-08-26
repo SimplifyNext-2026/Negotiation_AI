@@ -2,8 +2,9 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.app.api.dependencies import get_search_service
-from backend.app.domain.listing import PropertySearchResult
+from backend.app.domain.listing import ListingCard, PropertySearchResult
 from backend.app.domain.policy import UserPolicy
+from backend.app.orchestrator import list_session_listings
 from backend.app.persistence.database import store
 
 
@@ -20,17 +21,24 @@ async def search_listings(request: SearchListingsRequest) -> PropertySearchResul
     return get_search_service().search_properties(request.policy, request.limit)
 
 
-@router.get("")
-def get_listings(session_id: str | None = None):
-    return list(store.listings.values())
+@router.get("", response_model=list[ListingCard])
+def get_listings(session_id: str | None = None) -> list[ListingCard]:
+    return list_session_listings(session_id)
 
 
-@router.get("/{listing_id}")
-def get_listing(listing_id: str):
-    listing = store.listings.get(listing_id)
-    if not listing:
+@router.get("/{listing_id}", response_model=ListingCard)
+def get_listing(listing_id: str) -> ListingCard:
+    card = next(
+        (
+            listing
+            for listing in list_session_listings()
+            if listing.listing_id == listing_id
+        ),
+        None,
+    )
+    if card is None:
         raise HTTPException(status_code=404, detail="Listing not found")
-    return listing
+    return card
 
 
 @router.get("/{listing_id}/facts")

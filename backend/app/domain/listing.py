@@ -57,6 +57,40 @@ class Listing(BaseModel):
     ranking_reasons: list[str] = []
 
 
+class ListingCard(BaseModel):
+    """Frontend-ready projection of an approved listing."""
+
+    rank: int = Field(ge=1)
+    listing_id: str
+    title: str
+    source_url: str
+    photo: str | None = None
+    monthly_rent: int = Field(ge=0)
+    currency: str = "SGD"
+    deposit_amount: int | None = Field(default=None, ge=0)
+    deposit_basis: str
+    address: str
+    nearest_mrt: str
+    mrt_minutes: int | None = Field(default=None, ge=0)
+    room_type: str
+    bathrooms: int | None = Field(default=None, ge=0)
+    cooking: str
+    visitors: str
+    utility: str
+    laundry: str
+    fridge: str
+    shared_bathroom: str
+    photos_status: str
+    contact_name: str
+    answer_progress: int = Field(ge=0)
+    answer_total: int = Field(ge=1)
+    last_updated: str
+    status_label: str
+    filter_tags: list[str]
+    score: int = Field(ge=0, le=100)
+    reasons: list[str]
+
+
 class SearchListing(BaseModel):
     """Canonical listing used by the deterministic mock-search pipeline."""
 

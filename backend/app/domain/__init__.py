@@ -1,6 +1,7 @@
 from backend.app.domain.contact import Contact, ContactType, SearchContact
 from backend.app.domain.listing import (
     Listing,
+    ListingCard,
     PropertySearchResult,
     RankedSearchListing,
     SearchListing,
@@ -15,6 +16,7 @@ __all__ = [
     "FridgeUsage",
     "HardConstraints",
     "Listing",
+    "ListingCard",
     "NegotiationAuthority",
     "PropertySearchResult",
     "RankedSearchListing",

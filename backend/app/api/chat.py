@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator
 
-from backend.app.domain.listing import Listing
+from backend.app.domain.listing import ListingCard
 from backend.app.domain.search_policy import UserSearchPolicy
 from backend.app.orchestrator import handle_chat
 
@@ -26,7 +26,7 @@ class ChatResponse(BaseModel):
     session_id: str
     policy: UserSearchPolicy
     reply: str
-    listings: list[Listing]
+    listings: list[ListingCard]
     activity: list[str]
 
 
