@@ -60,6 +60,11 @@ export type ListingCard = {
   reasons: string[];
 };
 
+export type ListingLoadState =
+  | { status: "loading" }
+  | { status: "ready"; listings: ListingCard[] }
+  | { status: "error"; message: string };
+
 export type ImportSummary = {
   status: "ready" | "partial";
   import_id: string;

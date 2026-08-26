@@ -233,6 +233,33 @@ input:disabled {
   gap: 16px;
 }
 
+.workspaceState {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  text-align: center;
+  background: #fcfcfa;
+}
+
+.workspaceState strong {
+  color: var(--ink);
+}
+
+.workspaceState.error strong {
+  color: #b42318;
+}
+
+.workspaceState button {
+  margin-top: 8px;
+}
+
 .card {
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -250,6 +277,14 @@ input:disabled {
   aspect-ratio: 16 / 9;
   object-fit: cover;
   display: block;
+}
+
+.photoPlaceholder {
+  display: grid;
+  place-items: center;
+  background: #ecece7;
+  color: var(--muted);
+  font-weight: 700;
 }
 
 .cardBody {

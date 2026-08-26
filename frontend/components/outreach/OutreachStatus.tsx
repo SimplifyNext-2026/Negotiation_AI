@@ -1,6 +1,6 @@
-import { DemoListing } from "../../services/types";
+import { ListingCard } from "../../services/types";
 
-export function OutreachStatus({ listing }: { listing: DemoListing }) {
+export function OutreachStatus({ listing }: { listing: ListingCard }) {
   const width = `${Math.round((listing.answer_progress / listing.answer_total) * 100)}%`;
   return (
     <>

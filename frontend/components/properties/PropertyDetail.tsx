@@ -1,8 +1,8 @@
-import { DemoListing } from "../../services/types";
+import { ListingCard } from "../../services/types";
 import { LivingConditionTable } from "./LivingConditionTable";
 import { WhatsAppThread } from "../whatsapp/WhatsAppThread";
 
-export function PropertyDetail({ listing }: { listing: DemoListing }) {
+export function PropertyDetail({ listing }: { listing: ListingCard }) {
   return (
     <section className="detail">
       <div className="tabs">

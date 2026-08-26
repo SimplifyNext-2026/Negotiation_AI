@@ -1,4 +1,4 @@
-import { DemoListing } from "../../services/types";
+import { ListingCard } from "../../services/types";
 
 const rows = [
   ["Cooking", "cooking"],
@@ -10,7 +10,7 @@ const rows = [
   ["Additional photo", "photos_status"]
 ] as const;
 
-export function LivingConditionTable({ listing }: { listing: DemoListing }) {
+export function LivingConditionTable({ listing }: { listing: ListingCard }) {
   return (
     <table className="table">
       <thead>

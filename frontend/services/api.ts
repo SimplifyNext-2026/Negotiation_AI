@@ -1,4 +1,4 @@
-import { ChatResponse, ImportSummary } from "./types";
+import { ChatResponse, ImportSummary, ListingCard } from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://127.0.0.1:8000";
 
@@ -22,6 +22,17 @@ export async function postChat(sessionId: string, message: string): Promise<Chat
   });
   if (!response.ok) {
     throw new Error(await responseError(response, "Chat request failed"));
+  }
+  return response.json();
+}
+
+export async function fetchListingCards(sessionId?: string): Promise<ListingCard[]> {
+  const url = new URL(`${API_BASE}/api/listings`);
+  if (sessionId) url.searchParams.set("session_id", sessionId);
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(await responseError(response, "Approved listings could not be loaded"));
   }
   return response.json();
 }

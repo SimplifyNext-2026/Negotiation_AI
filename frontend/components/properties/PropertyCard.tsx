@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { DemoListing } from "../../services/types";
+import { ListingCard } from "../../services/types";
 import { OutreachStatus } from "../outreach/OutreachStatus";
 import { PhotoCarousel } from "./PhotoCarousel";
 
@@ -8,26 +8,37 @@ export function PropertyCard({
   selected,
   onSelect
 }: {
-  listing: DemoListing;
+  listing: ListingCard;
   selected: boolean;
   onSelect: () => void;
 }) {
+  const currencyLabel = listing.currency === "SGD" ? "S$" : `${listing.currency} `;
+  const depositLabel = listing.deposit_amount === null
+    ? "Deposit unknown"
+    : `Deposit ${currencyLabel}${listing.deposit_amount.toLocaleString()}`;
+  const mrtLabel = listing.mrt_minutes === null
+    ? `Distance to ${listing.nearest_mrt} unknown`
+    : `${listing.mrt_minutes} min to ${listing.nearest_mrt}`;
+  const bathroomLabel = listing.bathrooms === null
+    ? "Bathroom count unknown"
+    : `${listing.bathrooms} bathroom${listing.bathrooms === 1 ? "" : "s"}`;
+
   return (
     <article className={`card ${selected ? "selected" : ""}`}>
       <div onClick={onSelect} role="button" tabIndex={0} onKeyDown={(event) => event.key === "Enter" && onSelect()}>
         <PhotoCarousel listing={listing} />
         <div className="cardBody">
           <div className="cardTitle">
-            <h3>{listing.title}</h3>
+            <h3>#{listing.rank} {listing.title}</h3>
             <div className="score">{listing.score}/100</div>
           </div>
           <div className="price">
-            S${listing.monthly_rent.toLocaleString()} / month · Deposit S${listing.deposit_amount.toLocaleString()}
+            {currencyLabel}{listing.monthly_rent.toLocaleString()} / month · {depositLabel}
           </div>
           <div className="meta">
-            {listing.address} · {listing.mrt_minutes} min to {listing.nearest_mrt}
+            {listing.address} · {mrtLabel}
             <br />
-            {listing.room_type} · {listing.bathrooms} bathroom
+            {listing.room_type} · {bathroomLabel}
           </div>
           <div className="facts">
             <Fact label="Cooking" value={listing.cooking} />
@@ -40,7 +51,11 @@ export function PropertyCard({
             <Fact label="Contact" value={listing.contact_name} />
           </div>
           <OutreachStatus listing={listing} />
-          <div className="reason">{listing.reasons.join(" · ")}</div>
+          <div className="reason">
+            {listing.reasons.length > 0
+              ? listing.reasons.join(" · ")
+              : "Ranked from approved listing data"}
+          </div>
           <div className="actions">
             <button type="button">Details</button>
             <a href={listing.source_url} target="_blank" rel="noreferrer">

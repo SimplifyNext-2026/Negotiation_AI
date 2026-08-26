@@ -1,39 +1,74 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChatPanel } from "../components/chat/ChatPanel";
 import { PropertyWorkspace } from "../components/properties/PropertyWorkspace";
-import { importSeedListings } from "../services/api";
-import { demoListings } from "../services/demoData";
-import { ImportState } from "../services/types";
+import { fetchListingCards, importSeedListings } from "../services/api";
+import { ChatResponse, ImportState, ListingLoadState } from "../services/types";
 
 export default function Page() {
   const [activeFilter, setActiveFilter] = useState("All");
   const [importState, setImportState] = useState<ImportState>({ status: "loading" });
-  const [selectedListingId, setSelectedListingId] = useState<string | null>(demoListings[0]?.listing_id ?? null);
+  const [listingState, setListingState] = useState<ListingLoadState>({ status: "loading" });
+  const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
+  const [emptyMessage, setEmptyMessage] = useState("No approved listings are available.");
+  const requestId = useRef(0);
 
-  useEffect(() => {
-    let active = true;
+  const loadApprovedListings = useCallback(async () => {
+    const currentRequest = ++requestId.current;
+    setImportState({ status: "loading" });
+    setListingState({ status: "loading" });
+    setActiveFilter("All");
 
-    importSeedListings()
-      .then((summary) => {
-        if (active) setImportState({ status: "ready", summary });
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        const message = error instanceof Error ? error.message : "Approved listing import failed";
-        setImportState({ status: "error", message });
-      });
+    try {
+      const summary = await importSeedListings();
+      if (currentRequest !== requestId.current) return;
+      setImportState({ status: "ready", summary });
 
-    return () => {
-      active = false;
-    };
+      const listings = await fetchListingCards();
+      if (currentRequest !== requestId.current) return;
+      setListingState({ status: "ready", listings });
+      setSelectedListingId(listings[0]?.listing_id ?? null);
+      setEmptyMessage("No approved listings are available.");
+    } catch (error: unknown) {
+      if (currentRequest !== requestId.current) return;
+      const message = error instanceof Error
+        ? error.message
+        : "Approved listings could not be loaded";
+      setImportState((current) => current.status === "ready"
+        ? current
+        : { status: "error", message });
+      setListingState({ status: "error", message });
+    }
   }, []);
 
+  useEffect(() => {
+    void loadApprovedListings();
+
+    return () => {
+      requestId.current += 1;
+    };
+  }, [loadApprovedListings]);
+
+  const allListings = listingState.status === "ready" ? listingState.listings : [];
+
   const filteredListings = useMemo(() => {
-    if (activeFilter === "All") return demoListings;
-    return demoListings.filter((listing) => listing.status_label === activeFilter || listing.filter_tags.includes(activeFilter));
-  }, [activeFilter]);
+    if (activeFilter === "All") return allListings;
+    return allListings.filter((listing) => (
+      listing.status_label === activeFilter
+      || listing.filter_tags.includes(activeFilter)
+    ));
+  }, [activeFilter, allListings]);
+
+  const handleSearchResults = useCallback((response: ChatResponse) => {
+    requestId.current += 1;
+    setListingState({ status: "ready", listings: response.listings });
+    setActiveFilter("All");
+    setSelectedListingId(response.listings[0]?.listing_id ?? null);
+    setEmptyMessage(response.policy.needs_max_budget
+      ? "Add your maximum monthly budget in chat to see matching listings."
+      : "No approved listings match the current requirements.");
+  }, []);
 
   return (
     <main className="shell">
@@ -51,14 +86,17 @@ export default function Page() {
         </div>
       </header>
       <section className="split">
-        <ChatPanel importState={importState} />
+        <ChatPanel importState={importState} onSearchResults={handleSearchResults} />
         <PropertyWorkspace
+          loadState={listingState}
           listings={filteredListings}
-          allListings={demoListings}
+          allListings={allListings}
           activeFilter={activeFilter}
           onFilterChange={setActiveFilter}
           selectedListingId={selectedListingId}
           onSelectListing={setSelectedListingId}
+          emptyMessage={emptyMessage}
+          onRetry={loadApprovedListings}
         />
       </section>
     </main>

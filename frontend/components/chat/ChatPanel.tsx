@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 
 import { postChat } from "../../services/api";
-import { ChatMessage, ImportState } from "../../services/types";
+import { ChatMessage, ChatResponse, ImportState } from "../../services/types";
 import { AgentActivity } from "./AgentActivity";
 
 
@@ -18,7 +18,13 @@ const INITIAL_MESSAGES: ChatMessage[] = [
 ];
 
 
-export function ChatPanel({ importState }: { importState: ImportState }) {
+export function ChatPanel({
+  importState,
+  onSearchResults
+}: {
+  importState: ImportState;
+  onSearchResults?: (response: ChatResponse) => void;
+}) {
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
   const [input, setInput] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -61,6 +67,7 @@ export function ChatPanel({ importState }: { importState: ImportState }) {
         nextMessage("assistant", response.reply)
       ]);
       setChatActivities(response.activity);
+      onSearchResults?.(response);
     } catch (requestError: unknown) {
       const errorMessage = requestError instanceof Error
         ? requestError.message
