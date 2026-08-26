@@ -1,5 +1,8 @@
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
+
+from backend.app.domain.listing import Listing
+from backend.app.domain.search_policy import UserSearchPolicy
 from backend.app.orchestrator import handle_chat
 
 
@@ -7,10 +10,26 @@ router = APIRouter(prefix="/api", tags=["chat"])
 
 
 class ChatRequest(BaseModel):
+    session_id: str = Field(min_length=1)
+    message: str = Field(min_length=1)
+
+    @field_validator("session_id", "message")
+    @classmethod
+    def reject_blank_values(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("must not be blank")
+        return stripped
+
+
+class ChatResponse(BaseModel):
     session_id: str
-    message: str
+    policy: UserSearchPolicy
+    reply: str
+    listings: list[Listing]
+    activity: list[str]
 
 
-@router.post("/chat")
-def chat(request: ChatRequest):
-    return handle_chat(request.session_id, request.message)
+@router.post("/chat", response_model=ChatResponse)
+def chat(request: ChatRequest) -> ChatResponse:
+    return ChatResponse.model_validate(handle_chat(request.session_id, request.message))

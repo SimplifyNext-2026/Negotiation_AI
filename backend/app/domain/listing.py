@@ -1,5 +1,9 @@
+from datetime import date
 from enum import Enum
-from pydantic import BaseModel, HttpUrl
+
+from pydantic import BaseModel, Field, HttpUrl
+
+from backend.app.domain.living_conditions import FridgeUsage
 
 
 class ListingState(str, Enum):
@@ -51,3 +55,48 @@ class Listing(BaseModel):
     last_verified_at: str | None = None
     score: int = 0
     ranking_reasons: list[str] = []
+
+
+class SearchListing(BaseModel):
+    """Canonical listing used by the deterministic mock-search pipeline."""
+
+    listing_id: str
+    source: str
+    source_url: str | None = None
+    title: str
+    property_name: str
+    address: str
+    rent: int = Field(ge=1)
+    bedrooms: int = Field(ge=0)
+    bathrooms: int = Field(ge=0)
+    sqft: int | None = Field(default=None, ge=1)
+    furnished: bool
+    available_from: date | None = None
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    nearest_mrt: str | None = None
+    mrt_minutes: int | None = Field(default=None, ge=0)
+    contact_id: str | None = None
+    description: str | None = None
+    photos: list[str] = Field(default_factory=list)
+    cooking_allowed: bool | None = None
+    visitors_allowed: bool | None = None
+    utility_fee: int | None = Field(default=None, ge=0)
+    deposit_amount: int | None = Field(default=None, ge=0)
+    laundry_frequency_per_week: int | None = Field(default=None, ge=0)
+    fridge_usage: FridgeUsage | None = None
+    shared_bathroom_count: int | None = Field(default=None, ge=0)
+    additional_photos_available: bool | None = None
+
+
+class RankedSearchListing(BaseModel):
+    listing: SearchListing
+    score: float = Field(ge=0, le=100)
+    score_breakdown: dict[str, float]
+
+
+class PropertySearchResult(BaseModel):
+    total_found: int = Field(ge=0)
+    qualified_count: int = Field(ge=0)
+    shortlisted_count: int = Field(ge=0)
+    listings: list[RankedSearchListing]

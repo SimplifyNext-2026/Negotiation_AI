@@ -19,6 +19,8 @@ architecture.md    Product and system architecture source of truth
 ## Setup
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 npm install
 npm run setup:backend
 ```
@@ -78,6 +80,37 @@ curl -X POST http://127.0.0.1:8000/api/outreach/start ^
 - Living-condition question rendering that skips known CSV fields.
 - Reply extraction stub for cooking, visitors, utilities, laundry, fridge, bathroom, deposit, availability, and photo status.
 - 50 / 50 frontend workspace with chat, filters, property cards, detail view, living-condition table, and WhatsApp thread.
+
+## Gemini Parsing and Deterministic Mock Search
+
+The SimplifyNext requirement parser and explainable ranking pipeline are available
+as additive backend endpoints. They do not replace the approved-CSV, outreach,
+WhatsApp, or frontend flows described above.
+
+- `POST /api/requirements/parse` converts natural-language requirements into a
+  validated mock-search policy using Gemini structured output.
+- `POST /api/listings/search` filters and ranks the 25 synthetic records in
+  `backend/data/listings.json`.
+
+Copy `.env.example` to `.env`, add a Gemini API key, and export the values before
+starting the backend. The deterministic search endpoint and all tests work without
+an API key. The parsed negotiation-authority fields are informational only; this
+application still does not execute price negotiation or binding acceptance.
+
+Example deterministic search:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/listings/search \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "policy": {
+      "hard_constraints": {"max_rent": 3500, "min_bedrooms": 2, "furnished": true},
+      "soft_preferences": {"max_mrt_minutes": 10, "target_rent": 3200},
+      "negotiation_authority": {}
+    },
+    "limit": 5
+  }'
+```
 
 ## Remaining Integration TODOs
 

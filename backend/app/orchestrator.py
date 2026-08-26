@@ -19,9 +19,18 @@ def import_listings(path: Path, permission_reference: str) -> dict:
     store.consents = {consent.contact_id: consent for consent in result["consents"]}
     store.raw_rows = {row["listing_id"]: row for row in result["raw_rows"]}
     store.validation_errors = result["errors"]
+    import_record = result["import_record"]
+    invalid_row_count = import_record.row_count - import_record.valid_row_count
     return {
-        "import": store.import_record,
-        "listings_imported": len(result["listings"]),
+        "status": "ready" if invalid_row_count == 0 else "partial",
+        "import_id": import_record.import_id,
+        "row_count": import_record.row_count,
+        "valid_row_count": import_record.valid_row_count,
+        "invalid_row_count": invalid_row_count,
+        "listing_count": len(result["listings"]),
+        "contact_count": len(result["contacts"]),
+        "consent_count": len(result["consents"]),
+        "consents_attached": len(result["consents"]) == len(result["listings"]),
         "validation_errors": result["errors"],
     }
 

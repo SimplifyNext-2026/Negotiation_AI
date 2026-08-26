@@ -116,6 +116,12 @@ a {
   font-family: inherit;
 }
 
+.chatError {
+  margin: 0 0 18px;
+  color: #b42318;
+  font-size: 13px;
+}
+
 .activity {
   border-top: 1px solid var(--line);
   padding: 16px 24px;
@@ -139,6 +145,20 @@ a {
 .activity li {
   font-size: 13px;
   color: var(--muted);
+}
+
+.activity p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.activity .activityError {
+  color: #b42318;
+}
+
+.activity .activityWarning {
+  color: var(--warn);
 }
 
 .composer {
@@ -170,6 +190,12 @@ button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
+}
+
+button:disabled,
+input:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 
 .workspace {

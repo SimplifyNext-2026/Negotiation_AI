@@ -1,8 +1,23 @@
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from backend.app.api.dependencies import get_search_service
+from backend.app.domain.listing import PropertySearchResult
+from backend.app.domain.policy import UserPolicy
 from backend.app.persistence.database import store
 
 
 router = APIRouter(prefix="/api/listings", tags=["listings"])
+
+
+class SearchListingsRequest(BaseModel):
+    policy: UserPolicy
+    limit: int = Field(default=5, ge=1, le=100)
+
+
+@router.post("/search", response_model=PropertySearchResult)
+async def search_listings(request: SearchListingsRequest) -> PropertySearchResult:
+    return get_search_service().search_properties(request.policy, request.limit)
 
 
 @router.get("")

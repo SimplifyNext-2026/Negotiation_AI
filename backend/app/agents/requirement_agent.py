@@ -1,4 +1,8 @@
 import re
+from pydantic import ValidationError
+
+from backend.app.adapters.llm.base import LLMProvider, LLMProviderError
+from backend.app.domain.policy import UserPolicy
 from backend.app.domain.search_policy import UserSearchPolicy
 
 
@@ -49,3 +53,24 @@ def _extract_amount_after(text: str, markers: list[str]) -> int | None:
         if reverse_match:
             return int(reverse_match.group(1).replace(",", ""))
     return None
+
+
+class RequirementParsingError(RuntimeError):
+    """Raised when Gemini requirements cannot be safely parsed."""
+
+
+class RequirementAgent:
+    """Validated LLM-backed parser used by `/api/requirements/parse`."""
+
+    def __init__(self, provider: LLMProvider):
+        self._provider = provider
+
+    def parse(self, text: str) -> UserPolicy:
+        if not text or not text.strip():
+            raise RequirementParsingError("Requirement message must not be empty")
+
+        try:
+            policy = self._provider.parse_user_policy(text.strip())
+            return UserPolicy.model_validate(policy)
+        except (LLMProviderError, ValidationError, ValueError) as exc:
+            raise RequirementParsingError(f"Could not parse requirements: {exc}") from exc

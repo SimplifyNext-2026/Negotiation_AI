@@ -1,6 +1,9 @@
 from backend.app.domain.contact import Contact
 from backend.app.domain.consent import ConsentRecord, ConsentStatus
-from backend.app.domain.listing import Deposit, Listing
+from collections.abc import Mapping
+from typing import Any
+
+from backend.app.domain.listing import Deposit, Listing, SearchListing
 
 
 def normalize_listing(row: dict[str, str], import_id: str) -> Listing:
@@ -54,3 +57,34 @@ def normalize_consent(row: dict[str, str]) -> ConsentRecord:
         captured_at=row["data_received_at"],
         notes="Approved for demo outreach",
     )
+
+
+class SearchListingNormalizer:
+    """Converts mock-source records to the deterministic search schema."""
+
+    SOURCE_FIELD_MAP = {
+        "COOKING_ALLOWED": "cooking_allowed",
+        "VISITORS_ALLOWED": "visitors_allowed",
+        "UTILITY_FEE": "utility_fee",
+        "MONTHLY_RENT": "rent",
+        "DEPOSIT_AMOUNT": "deposit_amount",
+        "LOCATION": "address",
+        "MRT_DISTANCE": "mrt_minutes",
+        "LAUNDRY_FREQUENCY": "laundry_frequency_per_week",
+        "FRIDGE_USAGE": "fridge_usage",
+        "SHARED_BATHROOM_COUNT": "shared_bathroom_count",
+        "AVAILABILITY": "available_from",
+        "ADDITIONAL_PHOTO_STATUS": "additional_photos_available",
+    }
+
+    def normalize(
+        self, raw_listing: SearchListing | Mapping[str, Any]
+    ) -> SearchListing:
+        if isinstance(raw_listing, SearchListing):
+            return raw_listing
+
+        normalized = dict(raw_listing)
+        for source_name, canonical_name in self.SOURCE_FIELD_MAP.items():
+            if canonical_name not in normalized and source_name in normalized:
+                normalized[canonical_name] = normalized[source_name]
+        return SearchListing.model_validate(normalized)

@@ -27,3 +27,58 @@ export type DemoListing = {
   score: number;
   reasons: string[];
 };
+
+export type ImportSummary = {
+  status: "ready" | "partial";
+  import_id: string;
+  row_count: number;
+  valid_row_count: number;
+  invalid_row_count: number;
+  listing_count: number;
+  contact_count: number;
+  consent_count: number;
+  consents_attached: boolean;
+  validation_errors: string[];
+};
+
+export type ImportState =
+  | { status: "loading" }
+  | { status: "ready"; summary: ImportSummary }
+  | { status: "error"; message: string };
+
+export type UserSearchPolicy = {
+  area: {
+    names: string[];
+    max_mrt_minutes: number | null;
+  };
+  rent: {
+    min_monthly: number | null;
+    max_monthly: number | null;
+    currency: string;
+  };
+  hard_constraints: {
+    cooking_allowed: boolean | null;
+  };
+  preferences: {
+    visitors_allowed: boolean | null;
+    utility_fee_known: boolean;
+    deposit_amount_visible: boolean;
+    additional_room_photos: boolean;
+  };
+  unknowns_to_ask: string[];
+  needs_max_budget: boolean;
+};
+
+export type ChatResponse = {
+  session_id: string;
+  policy: UserSearchPolicy;
+  reply: string;
+  listings: unknown[];
+  activity: string[];
+};
+
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  body: string;
+};

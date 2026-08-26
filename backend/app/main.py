@@ -1,6 +1,14 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from backend.app.api import chat, conversations, imports, listings, outreach, websocket
+from backend.app.api import (
+    chat,
+    conversations,
+    imports,
+    listings,
+    outreach,
+    requirements,
+    websocket,
+)
 from backend.app.whatsapp import webhook
 
 
@@ -21,6 +29,7 @@ app.include_router(outreach.router)
 app.include_router(conversations.router)
 app.include_router(websocket.router)
 app.include_router(webhook.router)
+app.include_router(requirements.router)
 
 
 @app.get("/health")
