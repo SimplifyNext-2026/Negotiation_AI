@@ -40,6 +40,26 @@ def test_chat_returns_missing_budget_prompt_and_typed_contract() -> None:
     ]
 
 
+def test_chat_does_not_filter_without_a_maximum_budget() -> None:
+    response = client.post(
+        "/api/chat",
+        json={
+            "session_id": "SESSION_NO_BUDGET",
+            "message": "Find a room near Clementi with cooking",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["policy"]["rent"]["max_monthly"] is None
+    assert body["policy"]["needs_max_budget"] is True
+    assert body["listings"] == []
+    assert body["activity"] == [
+        "Requirement parsed",
+        "Maximum budget requested",
+    ]
+
+
 def test_chat_strips_request_values() -> None:
     response = client.post(
         "/api/chat",
@@ -65,3 +85,94 @@ def test_chat_rejects_blank_session_or_message() -> None:
 
     assert blank_message.status_code == 422
     assert blank_session.status_code == 422
+
+
+def test_chat_merges_followup_max_budget_into_session_policy() -> None:
+    seed_response = client.post("/api/imports/seed")
+    first = client.post(
+        "/api/chat",
+        json={
+            "session_id": "SESSION_MULTI_TURN",
+            "message": (
+                "Find rooms near Clementi above S$1,000 with cooking and visitors"
+            ),
+        },
+    )
+    second = client.post(
+        "/api/chat",
+        json={"session_id": "SESSION_MULTI_TURN", "message": "S$1,400"},
+    )
+
+    assert seed_response.status_code == 200
+    assert first.status_code == 200
+    assert first.json()["listings"] == []
+    assert first.json()["policy"]["needs_max_budget"] is True
+
+    assert second.status_code == 200
+    body = second.json()
+    assert body["policy"]["rent"]["min_monthly"] == 1000
+    assert body["policy"]["rent"]["max_monthly"] == 1400
+    assert "Clementi" in body["policy"]["area"]["names"]
+    assert body["policy"]["hard_constraints"]["cooking_allowed"] is True
+    assert body["policy"]["preferences"]["visitors_allowed"] is True
+    assert body["policy"]["needs_max_budget"] is False
+    assert body["activity"][0] == "Approved CSV checked"
+    assert body["listings"]
+    assert all(
+        1000 <= listing["monthly_rent"] <= 1400
+        for listing in body["listings"]
+    )
+    assert store.search_policies["SESSION_MULTI_TURN"].rent.max_monthly == 1400
+
+
+def test_chat_preserves_policy_when_lifestyle_preference_is_added_later() -> None:
+    client.post(
+        "/api/chat",
+        json={
+            "session_id": "SESSION_PREFERENCES",
+            "message": "Clementi under S$1,400 with cooking",
+        },
+    )
+    response = client.post(
+        "/api/chat",
+        json={"session_id": "SESSION_PREFERENCES", "message": "Visitors allowed"},
+    )
+
+    assert response.status_code == 200
+    policy = response.json()["policy"]
+    assert "Clementi" in policy["area"]["names"]
+    assert policy["rent"]["max_monthly"] == 1400
+    assert policy["hard_constraints"]["cooking_allowed"] is True
+    assert policy["preferences"]["visitors_allowed"] is True
+
+
+def test_chat_keeps_session_policies_isolated() -> None:
+    client.post(
+        "/api/chat",
+        json={
+            "session_id": "SESSION_A",
+            "message": "Clementi above S$1,000 with cooking",
+        },
+    )
+    response = client.post(
+        "/api/chat",
+        json={"session_id": "SESSION_B", "message": "West Coast under S$1,800"},
+    )
+
+    policy_b = response.json()["policy"]
+    assert policy_b["rent"]["min_monthly"] is None
+    assert policy_b["rent"]["max_monthly"] == 1800
+    assert policy_b["hard_constraints"]["cooking_allowed"] is None
+    assert store.search_policies["SESSION_A"].rent.min_monthly == 1000
+    assert store.search_policies["SESSION_B"].rent.min_monthly is None
+
+
+def test_store_reset_clears_session_policies() -> None:
+    client.post(
+        "/api/chat",
+        json={"session_id": "SESSION_RESET", "message": "Clementi under S$1,400"},
+    )
+
+    assert "SESSION_RESET" in store.search_policies
+    store.reset()
+    assert store.search_policies == {}

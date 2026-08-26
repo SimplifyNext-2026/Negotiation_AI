@@ -29,8 +29,7 @@ def parse_requirement(message: str) -> UserSearchPolicy:
     if maximum:
         policy.rent.max_monthly = maximum
 
-    if minimum and not maximum:
-        policy.needs_max_budget = True
+    policy.needs_max_budget = maximum is None
 
     if "cooking" in text or "\uc694\ub9ac" in text:
         policy.hard_constraints.cooking_allowed = True
@@ -53,6 +52,17 @@ def _extract_amount_after(text: str, markers: list[str]) -> int | None:
         if reverse_match:
             return int(reverse_match.group(1).replace(",", ""))
     return None
+
+
+def parse_max_budget_followup(message: str) -> int | None:
+    """Parse a short amount-only answer to a maximum-budget question."""
+    match = re.fullmatch(
+        r"\s*(?:s\$|\$)?\s*([0-9][0-9,]*)\s*(?:sgd)?\s*[.!]?\s*",
+        message.lower(),
+    )
+    if not match:
+        return None
+    return int(match.group(1).replace(",", ""))
 
 
 class RequirementParsingError(RuntimeError):

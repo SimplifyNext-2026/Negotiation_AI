@@ -2,8 +2,12 @@ from pathlib import Path
 from backend.app.adapters.messaging.simulator import SimulatorAdapter
 from backend.app.adapters.property.company_csv import CompanyListingCsvAdapter
 from backend.app.agents.reply_extractor import extract_facts
-from backend.app.agents.requirement_agent import parse_requirement
+from backend.app.agents.requirement_agent import (
+    parse_max_budget_followup,
+    parse_requirement,
+)
 from backend.app.domain.listing import Listing
+from backend.app.domain.search_policy import merge_search_policies
 from backend.app.outreach.outreach_manager import prepare_outreach
 from backend.app.persistence.database import store
 from backend.app.property.filter import filter_listings
@@ -36,7 +40,23 @@ def import_listings(path: Path, permission_reference: str) -> dict:
 
 
 def handle_chat(session_id: str, message: str) -> dict:
-    policy = parse_requirement(message)
+    existing_policy = store.search_policies.get(session_id)
+    policy_update = parse_requirement(message)
+
+    if (
+        existing_policy is not None
+        and existing_policy.needs_max_budget
+        and policy_update.rent.max_monthly is None
+    ):
+        policy_update.rent.max_monthly = parse_max_budget_followup(message)
+
+    policy = (
+        merge_search_policies(existing_policy, policy_update)
+        if existing_policy is not None
+        else policy_update
+    )
+    store.search_policies[session_id] = policy
+
     if policy.needs_max_budget:
         return {
             "session_id": session_id,

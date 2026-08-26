@@ -4,6 +4,7 @@ from backend.app.domain.imports import CompanyListingImport
 from backend.app.domain.listing import Listing
 from backend.app.domain.living_condition import LivingConditionFact
 from backend.app.domain.outreach import OutreachSession
+from backend.app.domain.search_policy import UserSearchPolicy
 
 
 class InMemoryStore:
@@ -17,6 +18,7 @@ class InMemoryStore:
         self.messages: dict[str, list[dict]] = {}
         self.raw_rows: dict[str, dict[str, str]] = {}
         self.validation_errors: list[str] = []
+        self.search_policies: dict[str, UserSearchPolicy] = {}
 
     def reset(self) -> None:
         self.__init__()
