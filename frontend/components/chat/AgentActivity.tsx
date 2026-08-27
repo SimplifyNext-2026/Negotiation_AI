@@ -11,7 +11,7 @@ export function AgentActivity({
     return (
       <aside className="activity" aria-live="polite">
         <h2>Agent activity</h2>
-        <p>Loading approved listings…</p>
+        <p>Loading approved listings...</p>
       </aside>
     );
   }
@@ -30,7 +30,10 @@ export function AgentActivity({
     `${summary.row_count} approved CSV rows received`,
     `${summary.valid_row_count} listings validated`,
     `${summary.contact_count} contact records loaded`,
-    `${summary.consent_count} consent records attached`
+    `${summary.consent_count} consent records attached`,
+    summary.consents_attached
+      ? "Consent attached for every listing"
+      : "Some listings are missing consent"
   ];
 
   return (
@@ -38,15 +41,15 @@ export function AgentActivity({
       <h2>Agent activity</h2>
       <ul>
         {activities.map((activity) => (
-          <li key={activity}>✓ {activity}</li>
+          <li key={activity}>{activity}</li>
         ))}
         {summary.invalid_row_count > 0 ? (
           <li className="activityWarning">
-            {summary.invalid_row_count} invalid rows skipped · {summary.validation_errors.length} validation errors
+            {summary.invalid_row_count} invalid rows skipped - {summary.validation_errors.length} validation errors
           </li>
         ) : null}
         {chatActivities.map((activity) => (
-          <li key={activity}>● {activity}</li>
+          <li key={activity}>{activity}</li>
         ))}
       </ul>
     </aside>

@@ -3,19 +3,30 @@ import re
 from backend.app.domain.living_condition import LivingConditionFact, LivingConditionField
 
 
-def extract_facts(listing_id: str, message_id: str, text: str, monthly_rent: int | None = None) -> list[LivingConditionFact]:
+def extract_facts(
+    listing_id: str,
+    message_id: str,
+    text: str,
+    monthly_rent: int | None = None,
+    verified_at: str | None = None,
+) -> list[LivingConditionFact]:
     lower = text.lower()
-    now = datetime.now(timezone.utc).isoformat()
+    now = verified_at or datetime.now(timezone.utc).isoformat()
     facts: list[LivingConditionFact] = []
 
     if "cooking" in lower and any(word in lower for word in ["ok", "okay", "allowed", "can"]):
         facts.append(_fact(listing_id, LivingConditionField.COOKING_ALLOWED, True, True, message_id, 0.99, now))
-    if "visitor" in lower and any(word in lower for word in ["fine", "allowed", "ok", "okay"]):
-        normalized = "BEFORE_22_00" if "10pm" in lower else True
-        facts.append(_fact(listing_id, LivingConditionField.VISITORS_ALLOWED, True, normalized, message_id, 0.96, now))
+    if "visitor" in lower:
+        ambiguous = _has_ambiguous_text(lower, ["approval", "depends", "maybe", "not sure", "can discuss"])
+        if ambiguous:
+            facts.append(_fact(listing_id, LivingConditionField.VISITORS_ALLOWED, "Needs clarification", None, message_id, 0.72, now, True))
+        elif any(word in lower for word in ["fine", "allowed", "ok", "okay"]):
+            normalized = "BEFORE_22_00" if "10pm" in lower else True
+            facts.append(_fact(listing_id, LivingConditionField.VISITORS_ALLOWED, True, normalized, message_id, 0.96, now))
     if "utilit" in lower:
         amount = _first_amount(lower)
-        facts.append(_fact(listing_id, LivingConditionField.UTILITY_FEE, amount, "MONTHLY_ESTIMATE", message_id, 0.88, now, amount is None))
+        normalized = "MONTHLY_ESTIMATE" if amount is not None else _utility_type(lower)
+        facts.append(_fact(listing_id, LivingConditionField.UTILITY_FEE, amount, normalized, message_id, 0.88, now, amount is None or normalized == "USAGE_BASED"))
     if "laundry" in lower:
         value = "2 times per week" if "twice" in lower else "unknown frequency"
         facts.append(_fact(listing_id, LivingConditionField.LAUNDRY_FREQUENCY, value, value, message_id, 0.9, now, value.startswith("unknown")))
@@ -29,10 +40,17 @@ def extract_facts(listing_id: str, message_id: str, text: str, monthly_rent: int
         amount = monthly_rent * 2 if monthly_rent and "two month" in lower else _first_amount(lower)
         normalized = f"2 months x S${monthly_rent}" if monthly_rent and "two month" in lower else amount
         facts.append(_fact(listing_id, LivingConditionField.DEPOSIT_AMOUNT, amount, normalized, message_id, 0.95, now, amount is None))
-    if "photo" in lower and any(word in lower for word in ["tonight", "send", "newer", "recent"]):
-        facts.append(_fact(listing_id, LivingConditionField.ADDITIONAL_PHOTO_STATUS, "PROMISED", "PROMISED", message_id, 0.92, now, True))
+    if "photo" in lower:
+        if "later" in lower:
+            facts.append(_fact(listing_id, LivingConditionField.ADDITIONAL_PHOTO_STATUS, "PROMISED", "PROMISED", message_id, 0.92, now, True))
+        elif any(word in lower for word in ["tonight", "send", "newer", "recent"]):
+            facts.append(_fact(listing_id, LivingConditionField.ADDITIONAL_PHOTO_STATUS, "PROMISED", "PROMISED", message_id, 0.92, now))
+        elif "available" in lower:
+            facts.append(_fact(listing_id, LivingConditionField.ADDITIONAL_PHOTO_STATUS, "AVAILABLE", "AVAILABLE", message_id, 0.92, now))
     if "available" in lower or "still avail" in lower:
-        facts.append(_fact(listing_id, LivingConditionField.AVAILABILITY, True, "AVAILABLE_CONFIRMED", message_id, 0.9, now))
+        needs_follow_up = _has_ambiguous_text(lower, ["maybe", "not sure", "depends"])
+        normalized = None if needs_follow_up else "AVAILABLE_CONFIRMED"
+        facts.append(_fact(listing_id, LivingConditionField.AVAILABILITY, True, normalized, message_id, 0.9, now, needs_follow_up))
 
     return facts
 
@@ -69,3 +87,17 @@ def _first_amount(text: str) -> int | None:
 def _people_count(text: str) -> int | None:
     match = re.search(r"shared by\s+([0-9]+)", text)
     return int(match.group(1)) if match else None
+
+
+def _utility_type(text: str) -> str:
+    if "separate" in text or "usage" in text:
+        return "USAGE_BASED"
+    if "included" in text:
+        return "FIXED_INCLUDED"
+    if "estimate" in text or "around" in text:
+        return "MONTHLY_ESTIMATE"
+    return "UNKNOWN"
+
+
+def _has_ambiguous_text(text: str, markers: list[str]) -> bool:
+    return any(marker in text for marker in markers)

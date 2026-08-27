@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from backend.app.adapters.messaging.simulator import SimulatorAdapter
 from backend.app.adapters.property.company_csv import CompanyListingCsvAdapter
@@ -6,7 +7,10 @@ from backend.app.agents.requirement_agent import (
     parse_max_budget_followup,
     parse_requirement,
 )
-from backend.app.domain.listing import Listing, ListingCard
+from backend.app.config import settings
+from backend.app.domain.listing import Listing, ListingCard, ListingState
+from backend.app.domain.living_condition import LivingConditionField
+from backend.app.domain.outreach import OutreachStatus
 from backend.app.domain.search_policy import UserSearchPolicy, merge_search_policies
 from backend.app.outreach.outreach_manager import prepare_outreach
 from backend.app.persistence.database import store
@@ -105,6 +109,8 @@ def start_outreach(listing_ids: list[str]) -> dict:
     messaging = SimulatorAdapter()
     sent: list[dict] = []
     blocked: list[str] = []
+    no_consent: list[str] = []
+    waiting: list[str] = []
 
     for listing_id in listing_ids:
         listing = store.listings.get(listing_id)
@@ -117,20 +123,119 @@ def start_outreach(listing_ids: list[str]) -> dict:
         session, message = prepare_outreach(listing, contact, consent, known_fields)
         store.outreach[listing_id] = session
         if not message:
-            blocked.append(listing_id)
+            no_consent.append(listing_id)
             continue
         result = messaging.send_message(contact.phone, message)
         store.messages.setdefault(listing_id, []).append({"sender": "Agent", "body": message, "delivery": result})
         sent.append({"listing_id": listing_id, "outreach": session, "delivery": result})
-    return {"sent": sent, "blocked": blocked}
+        waiting.append(listing_id)
+    return {
+        "sent": sent,
+        "blocked": blocked,
+        "no_consent": no_consent,
+        "waiting": waiting,
+    }
 
 
-def ingest_demo_reply(listing_id: str, message_id: str, text: str) -> dict:
+def apply_demo_replies(path: Path | None = None) -> dict:
+    reply_path = path or settings.data_dir / settings.demo_replies
+    with reply_path.open(encoding="utf-8") as file:
+        replies = json.load(file)
+
+    applied: list[str] = []
+    skipped: list[str] = []
+    follow_up_required: list[str] = []
+    updated_listings: list[str] = []
+    for index, reply in enumerate(
+        sorted(replies, key=lambda item: (item["listing_id"], item["message_id"])),
+        start=1,
+    ):
+        listing_id = reply["listing_id"]
+        if listing_id not in store.listings:
+            skipped.append(listing_id)
+            continue
+        result = ingest_demo_reply(
+            listing_id,
+            reply["message_id"],
+            reply["text"],
+            verified_at=f"2026-08-21T12:{index:02d}:00+00:00",
+        )
+        applied.append(listing_id)
+        updated_listings.append(listing_id)
+        if result["follow_up_required"]:
+            follow_up_required.append(listing_id)
+    return {
+        "applied_count": len(applied),
+        "applied": applied,
+        "skipped": skipped,
+        "updated_listings": updated_listings,
+        "follow_up_required": follow_up_required,
+    }
+
+
+def ingest_demo_reply(
+    listing_id: str,
+    message_id: str,
+    text: str,
+    verified_at: str | None = None,
+) -> dict:
     listing = store.listings[listing_id]
-    facts = extract_facts(listing_id, message_id, text, listing.monthly_rent)
-    store.messages.setdefault(listing_id, []).append({"sender": "Contact", "body": text, "message_id": message_id})
-    store.facts.setdefault(listing_id, []).extend(facts)
-    return {"listing_id": listing_id, "facts": facts}
+    facts = extract_facts(listing_id, message_id, text, listing.monthly_rent, verified_at)
+    messages = store.messages.setdefault(listing_id, [])
+    if not any(message.get("message_id") == message_id for message in messages):
+        messages.append({"sender": "Contact", "body": text, "message_id": message_id})
+    new_fact_ids = {fact.fact_id for fact in facts}
+    existing_facts = [
+        fact
+        for fact in store.facts.get(listing_id, [])
+        if fact.fact_id not in new_fact_ids
+    ]
+    store.facts[listing_id] = [*existing_facts, *facts]
+    follow_up_required = _sync_listing_reply_state(listing_id)
+    return {
+        "listing_id": listing_id,
+        "facts": facts,
+        "follow_up_required": follow_up_required,
+    }
+
+
+def _sync_listing_reply_state(listing_id: str) -> bool:
+    listing = store.listings[listing_id]
+    outreach = store.outreach.get(listing_id)
+    facts = store.facts.get(listing_id, [])
+    follow_up_required = any(fact.needs_follow_up for fact in facts)
+
+    if follow_up_required:
+        listing.state = ListingState.USER_REVIEW
+        if outreach is not None:
+            outreach.status = OutreachStatus.FOLLOW_UP_REQUIRED
+            outreach.follow_up_required = True
+            outreach.follow_up_reason = "One or more reply facts need clarification"
+        return True
+
+    confirmed_fields = {
+        fact.field
+        for fact in facts
+        if not fact.needs_follow_up
+        and fact.field
+        not in {
+            LivingConditionField.AVAILABILITY,
+            LivingConditionField.MONTHLY_RENT,
+            LivingConditionField.LOCATION,
+            LivingConditionField.MRT_DISTANCE,
+        }
+    }
+    listing.state = (
+        ListingState.INFORMATION_COMPLETE
+        if len(confirmed_fields) >= 7
+        else ListingState.PARTIALLY_CONFIRMED
+    )
+    if outreach is not None:
+        outreach.status = OutreachStatus.REPLIED
+        outreach.questions_answered = len(confirmed_fields)
+        outreach.follow_up_required = False
+        outreach.follow_up_reason = None
+    return False
 
 
 def _known_fields_from_csv(listing_id: str) -> set[str]:

@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
-from backend.app.orchestrator import ingest_demo_reply, start_outreach
+from backend.app.domain.outreach import OutreachSession
+from backend.app.orchestrator import apply_demo_replies, ingest_demo_reply, start_outreach
 
 
 router = APIRouter(prefix="/api/outreach", tags=["outreach"])
@@ -18,9 +19,35 @@ class DemoReplyRequest(BaseModel):
     text: str
 
 
-@router.post("/start")
-def start(request: OutreachRequest):
+class SentOutreach(BaseModel):
+    listing_id: str
+    outreach: OutreachSession
+    delivery: dict
+
+
+class OutreachStartResponse(BaseModel):
+    sent: list[SentOutreach]
+    blocked: list[str]
+    no_consent: list[str]
+    waiting: list[str]
+
+
+class DemoRepliesApplyResponse(BaseModel):
+    applied_count: int
+    applied: list[str]
+    skipped: list[str]
+    updated_listings: list[str]
+    follow_up_required: list[str]
+
+
+@router.post("/start", response_model=OutreachStartResponse)
+def start(request: OutreachRequest) -> OutreachStartResponse:
     return start_outreach(request.listing_ids)
+
+
+@router.post("/demo-replies/apply", response_model=DemoRepliesApplyResponse)
+def apply_replies() -> DemoRepliesApplyResponse:
+    return apply_demo_replies()
 
 
 @router.post("/demo-reply")

@@ -1,4 +1,12 @@
-import { ChatResponse, ImportSummary, ListingCard } from "./types";
+import {
+  ChatResponse,
+  DemoRepliesApplyResponse,
+  FollowUpResponse,
+  ImportSummary,
+  ListingCard,
+  LivingConditionFact,
+  OutreachStartResponse
+} from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://127.0.0.1:8000";
 
@@ -37,13 +45,45 @@ export async function fetchListingCards(sessionId?: string): Promise<ListingCard
   return response.json();
 }
 
-export async function startOutreach(sessionId: string, listingIds: string[]) {
+export async function startOutreach(sessionId: string, listingIds: string[]): Promise<OutreachStartResponse> {
   const response = await fetch(`${API_BASE}/api/outreach/start`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ session_id: sessionId, listing_ids: listingIds, channel: "WHATSAPP" })
   });
-  if (!response.ok) throw new Error("Outreach request failed");
+  if (!response.ok) {
+    throw new Error(await responseError(response, "Outreach request failed"));
+  }
+  return response.json();
+}
+
+export async function applyDemoReplies(): Promise<DemoRepliesApplyResponse> {
+  const response = await fetch(`${API_BASE}/api/outreach/demo-replies/apply`, {
+    method: "POST"
+  });
+  if (!response.ok) {
+    throw new Error(await responseError(response, "Demo replies could not be applied"));
+  }
+  return response.json();
+}
+
+export async function fetchListingFacts(listingId: string): Promise<LivingConditionFact[]> {
+  const response = await fetch(`${API_BASE}/api/listings/${listingId}/facts`);
+  if (!response.ok) {
+    throw new Error(await responseError(response, "Living condition facts could not be loaded"));
+  }
+  return response.json();
+}
+
+export async function createFollowUp(listingId: string): Promise<FollowUpResponse> {
+  const response = await fetch(`${API_BASE}/api/listings/${listingId}/follow-ups`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({})
+  });
+  if (!response.ok) {
+    throw new Error(await responseError(response, "Follow-up could not be created"));
+  }
   return response.json();
 }
 

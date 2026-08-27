@@ -1,6 +1,12 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
-import { ListingCard, ListingLoadState } from "../../services/types";
+import { applyDemoReplies, startOutreach } from "../../services/api";
+import {
+  DemoRepliesApplyResponse,
+  ListingCard,
+  ListingLoadState,
+  OutreachStartResponse
+} from "../../services/types";
 import { PropertyCard } from "./PropertyCard";
 import { PropertyDetail } from "./PropertyDetail";
 
@@ -13,7 +19,10 @@ export function PropertyWorkspace({
   selectedListingId,
   onSelectListing,
   emptyMessage,
-  onRetry
+  onRetry,
+  sessionId,
+  onListingsRefresh,
+  onDemoRepliesApplied
 }: {
   loadState: ListingLoadState;
   listings: ListingCard[];
@@ -24,7 +33,15 @@ export function PropertyWorkspace({
   onSelectListing: (listingId: string) => void;
   emptyMessage: string;
   onRetry: () => void;
+  sessionId: string;
+  onListingsRefresh: () => Promise<void>;
+  onDemoRepliesApplied: (listingIds: string[]) => void;
 }) {
+  const [isStartingOutreach, setIsStartingOutreach] = useState(false);
+  const [isApplyingReplies, setIsApplyingReplies] = useState(false);
+  const [outreachResult, setOutreachResult] = useState<OutreachStartResponse | null>(null);
+  const [replyResult, setReplyResult] = useState<DemoRepliesApplyResponse | null>(null);
+  const [outreachError, setOutreachError] = useState<string | null>(null);
   const filters = useMemo(() => [
     "All",
     ...Array.from(new Set(allListings.flatMap((listing) => [
@@ -33,12 +50,53 @@ export function PropertyWorkspace({
     ]))).filter(Boolean)
   ], [allListings]);
   const selected = listings.find((listing) => listing.listing_id === selectedListingId) ?? listings[0];
+  const selectedIds = selected ? [selected.listing_id] : [];
+  const topCandidateIds = listings.slice(0, 5).map((listing) => listing.listing_id);
+
+  async function contactListings(listingIds: string[]) {
+    if (listingIds.length === 0 || isStartingOutreach) return;
+
+    setIsStartingOutreach(true);
+    setOutreachError(null);
+    try {
+      const result = await startOutreach(sessionId, listingIds);
+      setOutreachResult(result);
+      await onListingsRefresh();
+    } catch (error: unknown) {
+      const message = error instanceof Error
+        ? error.message
+        : "Outreach could not be started";
+      setOutreachError(message);
+    } finally {
+      setIsStartingOutreach(false);
+    }
+  }
+
+  async function handleApplyDemoReplies() {
+    if (isApplyingReplies) return;
+
+    setIsApplyingReplies(true);
+    setOutreachError(null);
+    try {
+      const result = await applyDemoReplies();
+      setReplyResult(result);
+      onDemoRepliesApplied(result.follow_up_required);
+      await onListingsRefresh();
+    } catch (error: unknown) {
+      const message = error instanceof Error
+        ? error.message
+        : "Demo replies could not be applied";
+      setOutreachError(message);
+    } finally {
+      setIsApplyingReplies(false);
+    }
+  }
 
   let workspaceContent;
   if (loadState.status === "loading") {
     workspaceContent = (
       <div className="workspaceState" aria-live="polite" aria-busy="true">
-        <strong>Loading approved listings…</strong>
+        <strong>Loading approved listings...</strong>
         <span>Preparing card data from the backend.</span>
       </div>
     );
@@ -80,7 +138,46 @@ export function PropertyWorkspace({
   return (
     <section className="workspace">
       <div className="workspaceHeader">
-        <h2>Property Workspace</h2>
+        <div className="workspaceTitleRow">
+          <h2>Property Workspace</h2>
+          <div className="outreachControls">
+            <button
+              type="button"
+              onClick={() => void contactListings(topCandidateIds)}
+              disabled={loadState.status !== "ready" || topCandidateIds.length === 0 || isStartingOutreach || isApplyingReplies}
+            >
+              {isStartingOutreach ? "Contacting" : "Contact top 5"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleApplyDemoReplies()}
+              disabled={loadState.status !== "ready" || isStartingOutreach || isApplyingReplies}
+            >
+              {isApplyingReplies ? "Applying" : "Apply demo replies"}
+            </button>
+            <button
+              className="primary"
+              type="button"
+              onClick={() => void contactListings(selectedIds)}
+              disabled={loadState.status !== "ready" || selectedIds.length === 0 || isStartingOutreach || isApplyingReplies}
+            >
+              Contact selected
+            </button>
+          </div>
+        </div>
+        {outreachError ? (
+          <p className="outreachNotice error" role="alert">{outreachError}</p>
+        ) : null}
+        {outreachResult ? (
+          <p className="outreachNotice" aria-live="polite">
+            {outreachResult.sent.length} sent - {outreachResult.waiting.length} waiting - {outreachResult.no_consent.length} no consent - {outreachResult.blocked.length} blocked
+          </p>
+        ) : null}
+        {replyResult ? (
+          <p className="outreachNotice" aria-live="polite">
+            {replyResult.applied_count} replies applied - {replyResult.follow_up_required.length} need follow-up - {replyResult.skipped.length} skipped
+          </p>
+        ) : null}
         <div className="filters">
           {filters.map((filter) => (
             <button

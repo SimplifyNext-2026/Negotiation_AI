@@ -2,9 +2,11 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
+from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 
 from backend.app.config import settings
+from backend.app.domain.validation import RowValidationError
 from backend.app.orchestrator import import_listings
 
 
@@ -27,7 +29,7 @@ class ImportSummary(BaseModel):
     contact_count: int = Field(ge=0)
     consent_count: int = Field(ge=0)
     consents_attached: bool
-    validation_errors: list[str]
+    validation_errors: list[RowValidationError]
 
 
 def _run_import(path: Path, permission_reference: str) -> ImportSummary:
@@ -51,7 +53,7 @@ def _run_import(path: Path, permission_reference: str) -> ImportSummary:
             status_code=422,
             detail={
                 "message": "Approved listing CSV contained no valid listings",
-                "validation_errors": summary.validation_errors,
+                "validation_errors": jsonable_encoder(summary.validation_errors),
             },
         )
     return summary

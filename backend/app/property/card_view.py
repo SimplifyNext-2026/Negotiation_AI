@@ -242,6 +242,8 @@ def _status_label(
     outreach: OutreachSession | None,
 ) -> str:
     if outreach is not None:
+        if outreach.status == OutreachStatus.REPLIED:
+            return _listing_state_label(listing)
         labels = {
             OutreachStatus.READY: "Outreach ready",
             OutreachStatus.CONTACTING: "Contacting",
@@ -253,6 +255,10 @@ def _status_label(
         }
         return labels[outreach.status]
 
+    return _listing_state_label(listing)
+
+
+def _listing_state_label(listing: Listing) -> str:
     labels = {
         ListingState.MATCHED: "Matches",
         ListingState.OUTREACH_READY: "Outreach ready",

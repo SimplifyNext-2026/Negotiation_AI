@@ -8,7 +8,7 @@ export function OutreachStatus({ listing }: { listing: ListingCard }) {
         <span style={{ width }} />
       </div>
       <div className="timeline">
-        Contact: {listing.status_label} · {listing.answer_progress}/{listing.answer_total} confirmed · {listing.last_updated}
+        Contact: {listing.status_label} - {listing.answer_progress}/{listing.answer_total} confirmed - {listing.last_updated}
       </div>
     </>
   );

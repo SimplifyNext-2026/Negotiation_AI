@@ -110,6 +110,13 @@ a {
   margin-right: auto;
 }
 
+.message.followUpPrompt {
+  display: grid;
+  gap: 10px;
+  background: #fff8e6;
+  border-color: #f0d28a;
+}
+
 .message pre {
   white-space: pre-wrap;
   margin: 0;
@@ -207,6 +214,31 @@ input:disabled {
   padding: 18px 20px 12px;
   border-bottom: 1px solid var(--line);
   background: #fcfcfa;
+}
+
+.workspaceTitleRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.outreachControls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.outreachNotice {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.outreachNotice.error {
+  color: #b42318;
 }
 
 .filters {
@@ -386,6 +418,43 @@ input:disabled {
   border-bottom: 1px solid var(--line);
   padding: 8px;
   vertical-align: top;
+}
+
+.tableState {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tableState.error {
+  color: #b42318;
+}
+
+.followUpRow td {
+  background: #fff8e6;
+}
+
+.followUpPanel {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #f0d28a;
+  border-radius: 8px;
+  background: #fff8e6;
+  font-size: 13px;
+}
+
+.followUpPanel pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  color: var(--ink);
+}
+
+.followUpPanel p {
+  margin: 0;
+  color: #b42318;
 }
 
 .thread {

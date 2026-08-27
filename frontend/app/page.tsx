@@ -6,12 +6,16 @@ import { PropertyWorkspace } from "../components/properties/PropertyWorkspace";
 import { fetchListingCards, importSeedListings } from "../services/api";
 import { ChatResponse, ImportState, ListingLoadState } from "../services/types";
 
+const DEMO_SESSION_ID = "SESSION_001";
+
 export default function Page() {
   const [activeFilter, setActiveFilter] = useState("All");
   const [importState, setImportState] = useState<ImportState>({ status: "loading" });
   const [listingState, setListingState] = useState<ListingLoadState>({ status: "loading" });
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
   const [emptyMessage, setEmptyMessage] = useState("No approved listings are available.");
+  const [listingSessionId, setListingSessionId] = useState<string | null>(null);
+  const [followUpListingIds, setFollowUpListingIds] = useState<string[]>([]);
   const requestId = useRef(0);
 
   const loadApprovedListings = useCallback(async () => {
@@ -29,6 +33,8 @@ export default function Page() {
       if (currentRequest !== requestId.current) return;
       setListingState({ status: "ready", listings });
       setSelectedListingId(listings[0]?.listing_id ?? null);
+      setListingSessionId(null);
+      setFollowUpListingIds([]);
       setEmptyMessage("No approved listings are available.");
     } catch (error: unknown) {
       if (currentRequest !== requestId.current) return;
@@ -65,10 +71,23 @@ export default function Page() {
     setListingState({ status: "ready", listings: response.listings });
     setActiveFilter("All");
     setSelectedListingId(response.listings[0]?.listing_id ?? null);
+    setListingSessionId(response.session_id);
     setEmptyMessage(response.policy.needs_max_budget
       ? "Add your maximum monthly budget in chat to see matching listings."
       : "No approved listings match the current requirements.");
   }, []);
+
+  const refreshCurrentListings = useCallback(async () => {
+    const currentRequest = ++requestId.current;
+    const listings = await fetchListingCards(listingSessionId ?? undefined);
+    if (currentRequest !== requestId.current) return;
+    setListingState({ status: "ready", listings });
+    setSelectedListingId((current) => (
+      current && listings.some((listing) => listing.listing_id === current)
+        ? current
+        : listings[0]?.listing_id ?? null
+    ));
+  }, [listingSessionId]);
 
   return (
     <main className="shell">
@@ -78,15 +97,21 @@ export default function Page() {
           <p>Approved CSV workspace</p>
         </div>
         <div className="liveStatus">
-          {importState.status === "loading" ? "Loading approved listings…" : null}
+          {importState.status === "loading" ? "Loading approved listings..." : null}
           {importState.status === "error" ? "Approved listing import failed" : null}
           {importState.status === "ready"
-            ? `${importState.summary.listing_count} listings · Approved CSV`
+            ? `${importState.summary.listing_count} listings - Approved CSV`
             : null}
         </div>
       </header>
       <section className="split">
-        <ChatPanel importState={importState} onSearchResults={handleSearchResults} />
+        <ChatPanel
+          importState={importState}
+          onSearchResults={handleSearchResults}
+          sessionId={DEMO_SESSION_ID}
+          followUpListingIds={followUpListingIds}
+          onFollowUpCreated={refreshCurrentListings}
+        />
         <PropertyWorkspace
           loadState={listingState}
           listings={filteredListings}
@@ -97,6 +122,9 @@ export default function Page() {
           onSelectListing={setSelectedListingId}
           emptyMessage={emptyMessage}
           onRetry={loadApprovedListings}
+          sessionId={listingSessionId ?? DEMO_SESSION_ID}
+          onListingsRefresh={refreshCurrentListings}
+          onDemoRepliesApplied={setFollowUpListingIds}
         />
       </section>
     </main>

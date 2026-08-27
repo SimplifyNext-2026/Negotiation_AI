@@ -3,12 +3,10 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 
-import { postChat } from "../../services/api";
+import { createFollowUp, postChat } from "../../services/api";
 import { ChatMessage, ChatResponse, ImportState } from "../../services/types";
 import { AgentActivity } from "./AgentActivity";
 
-
-const DEMO_SESSION_ID = "SESSION_001";
 const INITIAL_MESSAGES: ChatMessage[] = [
   {
     id: "assistant-welcome",
@@ -17,18 +15,25 @@ const INITIAL_MESSAGES: ChatMessage[] = [
   }
 ];
 
-
 export function ChatPanel({
   importState,
-  onSearchResults
+  onSearchResults,
+  sessionId,
+  followUpListingIds = [],
+  onFollowUpCreated
 }: {
   importState: ImportState;
   onSearchResults?: (response: ChatResponse) => void;
+  sessionId: string;
+  followUpListingIds?: string[];
+  onFollowUpCreated?: () => Promise<void>;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
   const [input, setInput] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
+  const [isCreatingFollowUp, setIsCreatingFollowUp] = useState(false);
   const [chatActivities, setChatActivities] = useState<string[]>([]);
   const messageCounter = useRef(0);
   const transcriptEnd = useRef<HTMLDivElement | null>(null);
@@ -61,7 +66,7 @@ export function ChatPanel({
     setIsSubmitting(true);
 
     try {
-      const response = await postChat(DEMO_SESSION_ID, submittedMessage);
+      const response = await postChat(sessionId, submittedMessage);
       setMessages((current) => [
         ...current,
         nextMessage("assistant", response.reply)
@@ -78,6 +83,29 @@ export function ChatPanel({
     }
   }
 
+  async function prepareFollowUp() {
+    const listingId = followUpListingIds[0];
+    if (!listingId || isCreatingFollowUp) return;
+
+    setIsCreatingFollowUp(true);
+    setFollowUpError(null);
+    try {
+      const response = await createFollowUp(listingId);
+      setMessages((current) => [
+        ...current,
+        nextMessage("assistant", `Follow-up prepared for ${listingId}:\n${response.message.body}`)
+      ]);
+      await onFollowUpCreated?.();
+    } catch (requestError: unknown) {
+      const errorMessage = requestError instanceof Error
+        ? requestError.message
+        : "Follow-up could not be created";
+      setFollowUpError(errorMessage);
+    } finally {
+      setIsCreatingFollowUp(false);
+    }
+  }
+
   return (
     <section className="chatPanel">
       <div className="chatScroll" aria-live="polite" aria-label="Chat transcript">
@@ -91,10 +119,19 @@ export function ChatPanel({
         ))}
         {isSubmitting ? (
           <div className="message agent" aria-label="Assistant is responding">
-            <pre>Thinking…</pre>
+            <pre>Thinking...</pre>
           </div>
         ) : null}
         {error ? <p className="chatError" role="alert">{error}</p> : null}
+        {followUpListingIds.length > 0 ? (
+          <div className="message agent followUpPrompt">
+            <pre>{`${followUpListingIds.length} listing${followUpListingIds.length === 1 ? "" : "s"} need clarification. Prepare a follow-up?`}</pre>
+            <button type="button" onClick={() => void prepareFollowUp()} disabled={isCreatingFollowUp}>
+              {isCreatingFollowUp ? "Preparing" : `Prepare follow-up for ${followUpListingIds[0]}`}
+            </button>
+            {followUpError ? <p className="chatError" role="alert">{followUpError}</p> : null}
+          </div>
+        ) : null}
         <div ref={transcriptEnd} />
       </div>
       <AgentActivity importState={importState} chatActivities={chatActivities} />
@@ -112,7 +149,7 @@ export function ChatPanel({
           aria-label={isSubmitting ? "Sending message" : "Send message"}
           disabled={isSubmitting || chatUnavailable || !input.trim()}
         >
-          {isSubmitting ? "Sending…" : <Send size={16} />}
+          {isSubmitting ? "Sending..." : <Send size={16} />}
         </button>
       </form>
     </section>
