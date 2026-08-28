@@ -79,12 +79,15 @@ def create_follow_up(listing_id: str, request: FollowUpRequest) -> FollowUpRespo
         message_type="FOLLOW_UP",
         created_at=datetime.now(timezone.utc).isoformat(),
     )
-    store.messages.setdefault(listing_id, []).append(message)
+    messages = store.messages.get(listing_id, [])
+    messages.append(message)
+    store.messages[listing_id] = messages
     outreach = store.outreach.get(listing_id)
     if outreach is not None:
         outreach.status = OutreachStatus.FOLLOW_UP_REQUIRED
         outreach.follow_up_required = True
         outreach.follow_up_reason = "Follow-up message prepared for user review"
+        store.outreach[listing_id] = outreach
     event_bus.publish(
         "FOLLOW_UP_REQUIRED",
         {

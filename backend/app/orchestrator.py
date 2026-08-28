@@ -163,7 +163,8 @@ def start_outreach(listing_ids: list[str], session_id: str | None = None) -> dic
                 "status": session.status.value,
             },
         )
-        store.messages.setdefault(listing_id, []).append(
+        messages = store.messages.get(listing_id, [])
+        messages.append(
             ConversationMessage(
                 message_id=result.get("message_id"),
                 sender=ConversationSender.AGENT,
@@ -175,6 +176,7 @@ def start_outreach(listing_ids: list[str], session_id: str | None = None) -> dic
                 channel=result.get("channel"),
             )
         )
+        store.messages[listing_id] = messages
         event_bus.publish(
             "MESSAGE_SENT",
             {
@@ -259,6 +261,7 @@ def ingest_demo_reply(
                 created_at=received_at,
             )
         )
+        store.messages[listing_id] = messages
         event_bus.publish(
             "MESSAGE_RECEIVED",
             {
@@ -323,6 +326,8 @@ def _sync_listing_reply_state(listing_id: str) -> bool:
             outreach.status = OutreachStatus.FOLLOW_UP_REQUIRED
             outreach.follow_up_required = True
             outreach.follow_up_reason = "One or more reply facts need clarification"
+            store.outreach[listing_id] = outreach
+        store.listings[listing_id] = listing
         return True
 
     confirmed_fields = {
@@ -347,6 +352,8 @@ def _sync_listing_reply_state(listing_id: str) -> bool:
         outreach.questions_answered = len(confirmed_fields)
         outreach.follow_up_required = False
         outreach.follow_up_reason = None
+        store.outreach[listing_id] = outreach
+    store.listings[listing_id] = listing
     return False
 
 
