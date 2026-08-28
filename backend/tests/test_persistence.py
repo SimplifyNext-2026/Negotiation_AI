@@ -104,6 +104,22 @@ def test_rental_requirement_fields_round_trip(isolated_database: Path) -> None:
     assert policy.lease_duration_months == 6
 
 
+def test_deposit_basis_and_calculated_amount_round_trip(isolated_database: Path) -> None:
+    assert client.post("/api/imports/seed").status_code == 200
+    response = client.post("/api/outreach/demo-reply", json={
+        "listing_id": "CSV_001", "message_id": "MSG_DEPOSIT_ROUND_TRIP",
+        "text": "Deposit is two months.",
+    })
+    assert response.status_code == 200
+
+    restarted = SQLiteStore(isolated_database)
+    deposit = next(fact for fact in restarted.facts["CSV_001"] if fact.field.value == "DEPOSIT_AMOUNT")
+    assert deposit.deposit_basis_months == 2
+    assert deposit.calculated_amount == 2500
+    assert deposit.value == 2500
+    assert deposit.amount_is_calculated is True
+
+
 def test_reset_clears_database_and_seed_can_run_again() -> None:
     assert client.post("/api/imports/seed").status_code == 200
     assert len(store.listings) == 50

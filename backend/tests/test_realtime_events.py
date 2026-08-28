@@ -197,3 +197,22 @@ def _drain(subscription) -> list:
     while not subscription.queue.empty():
         events.append(subscription.queue.get_nowait())
     return events
+
+
+def test_photo_availability_does_not_emit_room_availability_event() -> None:
+    async def scenario() -> None:
+        subscription = event_bus.subscribe()
+        assert client.post("/api/imports/seed").status_code == 200
+        response = client.post("/api/outreach/demo-reply", json={
+            "listing_id": "CSV_001", "message_id": "MSG_PHOTO_ONLY",
+            "text": "Additional photos are available.",
+        })
+        assert response.status_code == 200
+        await asyncio.sleep(0)
+        events = _drain(subscription)
+        event_types = [event.type for event in events]
+        assert "NEW_PHOTO_RECEIVED" in event_types
+        assert "AVAILABILITY_CONFIRMED" not in event_types
+        event_bus.unsubscribe(subscription)
+
+    asyncio.run(scenario())
