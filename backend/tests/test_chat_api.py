@@ -176,3 +176,37 @@ def test_store_reset_clears_session_policies() -> None:
     assert "SESSION_RESET" in store.search_policies
     store.reset()
     assert store.search_policies == {}
+
+
+def test_chat_merges_area_then_maximum_budget() -> None:
+    first = client.post(
+        "/api/chat",
+        json={"session_id": "SESSION_SPLIT", "message": "Looking in Clementi"},
+    )
+    second = client.post(
+        "/api/chat",
+        json={"session_id": "SESSION_SPLIT", "message": "Budget under S$1,500"},
+    )
+    assert first.json()["policy"]["needs_max_budget"] is True
+    policy = second.json()["policy"]
+    assert "Clementi" in policy["area"]["names"]
+    assert policy["rent"]["max_monthly"] == 1500
+    assert policy["needs_max_budget"] is False
+
+
+def test_chat_requests_clarification_for_contradictory_range() -> None:
+    response = client.post(
+        "/api/chat",
+        json={
+            "session_id": "SESSION_CONTRADICTION",
+            "message": "above S$1,800 and under S$1,200",
+        },
+    )
+    body = response.json()
+    assert response.status_code == 200
+    assert body["listings"] == []
+    assert body["policy"]["warnings"]
+    assert body["activity"] == [
+        "Requirement parsed",
+        "Rent range clarification requested",
+    ]

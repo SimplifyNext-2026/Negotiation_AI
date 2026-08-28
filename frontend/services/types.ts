@@ -171,6 +171,18 @@ export type LivingConditionFact = {
   needs_follow_up: boolean;
 };
 
+export type ConversationMessage = {
+  message_id: string | null;
+  sender: "Agent" | "Contact";
+  direction: "outbound" | "inbound";
+  body: string;
+  message_type: string | null;
+  created_at: string | null;
+  delivery_status: string | null;
+  channel: string | null;
+  source_fact_ids: string[];
+};
+
 export type FollowUpResponse = {
   listing_id: string;
   message: {

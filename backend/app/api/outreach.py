@@ -42,7 +42,7 @@ class DemoRepliesApplyResponse(BaseModel):
 
 @router.post("/start", response_model=OutreachStartResponse)
 def start(request: OutreachRequest) -> OutreachStartResponse:
-    return start_outreach(request.listing_ids)
+    return start_outreach(request.listing_ids, request.session_id)
 
 
 @router.post("/demo-replies/apply", response_model=DemoRepliesApplyResponse)

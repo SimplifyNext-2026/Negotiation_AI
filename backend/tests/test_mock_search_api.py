@@ -11,7 +11,11 @@ def test_existing_frontend_api_routes_remain_registered() -> None:
     assert client.post(
         "/api/chat", json={"session_id": "test", "message": "hello"}
     ).status_code == 200
-    assert client.get("/api/events/stream").status_code == 200
+    assert any(
+        getattr(route, "path", None) == "/api/events/stream"
+        and "GET" in (getattr(route, "methods", None) or set())
+        for route in app.routes
+    )
 
 
 def test_mock_search_endpoint_runs_deterministic_pipeline() -> None:

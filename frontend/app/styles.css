@@ -57,6 +57,25 @@ a {
   font-size: 14px;
 }
 
+.realtimeStatus {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 12px;
+  font-size: 12px;
+}
+
+.realtimeStatus::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #8a8f98;
+}
+
+.realtimeStatus.connected::before { background: #2f9e64; }
+.realtimeStatus.connecting::before { background: #d38b23; }
+
 .split {
   flex: 1;
   display: grid;
@@ -406,6 +425,12 @@ input:disabled {
   margin-bottom: 12px;
 }
 
+.tabs button.active {
+  background: var(--accent-soft);
+  border-color: #88c9bf;
+  color: #0f5e58;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -468,6 +493,118 @@ input:disabled {
   border-radius: 8px;
   border: 1px solid var(--line);
   background: #fff;
+}
+
+.bubble.outbound {
+  margin-left: 12%;
+  background: #eef7f4;
+  border-color: #b8ded7;
+}
+
+.bubble.inbound {
+  margin-right: 12%;
+}
+
+.messageHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.messageHeader time,
+.messageMetadata {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.messageBody {
+  margin-top: 5px;
+  white-space: pre-wrap;
+}
+
+.messageMetadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-top: 7px;
+}
+
+.deliveryStatus {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.conversationState {
+  margin: 0;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+
+.conversationState.error {
+  color: #b42318;
+}
+
+.contactTimeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contactTimeline > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.contactTimeline > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 0;
+  left: 5px;
+  border-left: 2px solid var(--line);
+}
+
+.timelineMarker {
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.timelineContent {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.timelineContent p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}
+
+.extractedFacts {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.extractedFacts ul {
+  margin: 5px 0 0;
+  padding-left: 18px;
 }
 
 @media (max-width: 900px) {

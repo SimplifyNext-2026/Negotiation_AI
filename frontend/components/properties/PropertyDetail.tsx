@@ -12,7 +12,12 @@ type FactLoadState =
   | { status: "ready"; facts: LivingConditionFact[] }
   | { status: "error"; message: string };
 
-export function PropertyDetail({ listing }: { listing: ListingCard }) {
+export function PropertyDetail({ listing, factRefreshVersion, conversationRefreshVersion }: {
+  listing: ListingCard;
+  factRefreshVersion: number;
+  conversationRefreshVersion: number;
+}) {
+  const [activeDetail, setActiveDetail] = useState<"living" | "whatsapp" | "timeline">("living");
   const [factState, setFactState] = useState<FactLoadState>({ status: "loading" });
   const [followUpMessage, setFollowUpMessage] = useState<string | null>(null);
   const [followUpError, setFollowUpError] = useState<string | null>(null);
@@ -23,6 +28,7 @@ export function PropertyDetail({ listing }: { listing: ListingCard }) {
     setFactState({ status: "loading" });
     setFollowUpMessage(null);
     setFollowUpError(null);
+    setActiveDetail("living");
 
     fetchListingFacts(listing.listing_id)
       .then((facts) => {
@@ -39,7 +45,7 @@ export function PropertyDetail({ listing }: { listing: ListingCard }) {
     return () => {
       isCurrent = false;
     };
-  }, [listing.listing_id]);
+  }, [listing.listing_id, factRefreshVersion]);
 
   const facts = factState.status === "ready" ? factState.facts : [];
   const needsFollowUp = facts.some((fact) => fact.needs_follow_up);
@@ -64,14 +70,12 @@ export function PropertyDetail({ listing }: { listing: ListingCard }) {
   return (
     <section className="detail">
       <div className="tabs">
-        <button>Overview</button>
-        <button>Photos</button>
-        <button>Living Conditions</button>
-        <button>WhatsApp</button>
-        <button>Source</button>
+        <button type="button" className={activeDetail === "living" ? "active" : undefined} onClick={() => setActiveDetail("living")}>Living Conditions</button>
+        <button type="button" className={activeDetail === "whatsapp" ? "active" : undefined} onClick={() => setActiveDetail("whatsapp")}>WhatsApp</button>
+        <button type="button" className={activeDetail === "timeline" ? "active" : undefined} onClick={() => setActiveDetail("timeline")}>Contact Timeline</button>
       </div>
-      <LivingConditionTable listing={listing} loadState={factState} />
-      {needsFollowUp ? (
+      {activeDetail === "living" ? <LivingConditionTable listing={listing} loadState={factState} /> : null}
+      {activeDetail === "living" && needsFollowUp ? (
         <div className="followUpPanel">
           <strong>Follow-up required</strong>
           <button type="button" onClick={() => void handleCreateFollowUp()} disabled={isCreatingFollowUp}>
@@ -81,8 +85,12 @@ export function PropertyDetail({ listing }: { listing: ListingCard }) {
           {followUpError ? <p role="alert">{followUpError}</p> : null}
         </div>
       ) : null}
-      <h2 style={{ marginTop: 16 }}>WhatsApp</h2>
-      <WhatsAppThread />
+      {activeDetail === "whatsapp" ? (
+        <WhatsAppThread listingId={listing.listing_id} facts={facts} refreshVersion={conversationRefreshVersion} />
+      ) : null}
+      {activeDetail === "timeline" ? (
+        <WhatsAppThread listingId={listing.listing_id} facts={facts} view="timeline" refreshVersion={conversationRefreshVersion} />
+      ) : null}
     </section>
   );
 }
