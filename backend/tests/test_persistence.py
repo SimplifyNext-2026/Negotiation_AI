@@ -87,6 +87,23 @@ def test_all_mvp_state_survives_store_reinstantiation(
     assert restarted.validation_errors[0]["row_number"] == 99
 
 
+def test_rental_requirement_fields_round_trip(isolated_database: Path) -> None:
+    response = client.post(
+        "/api/chat",
+        json={
+            "session_id": "SESSION_FIELDS",
+            "message": "Common room near Clementi MRT under S$1,500, moving in October, 6 month lease",
+        },
+    )
+    assert response.status_code == 200
+    restarted = SQLiteStore(isolated_database)
+    policy = restarted.search_policies["SESSION_FIELDS"]
+    assert policy.room_type == "COMMON_ROOM"
+    assert policy.area.mrt_names == ["Clementi MRT"]
+    assert policy.move_in_date == "October"
+    assert policy.lease_duration_months == 6
+
+
 def test_reset_clears_database_and_seed_can_run_again() -> None:
     assert client.post("/api/imports/seed").status_code == 200
     assert len(store.listings) == 50

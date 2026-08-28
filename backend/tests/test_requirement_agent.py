@@ -1,3 +1,5 @@
+import pytest
+
 from backend.app.agents.requirement_agent import parse_requirement
 
 
@@ -25,3 +27,92 @@ def test_maximum_budget_is_parsed_when_present():
     assert policy.needs_max_budget is False
     assert policy.hard_constraints.cooking_allowed is True
     assert policy.preferences.visitors_allowed is True
+
+
+@pytest.mark.parametrize("marker", ["above", "over", "at least", "from", "minimum"])
+def test_english_minimum_markers_never_set_maximum(marker: str):
+    policy = parse_requirement(f"{marker} S$1,000")
+    assert policy.rent.min_monthly == 1000
+    assert policy.rent.max_monthly is None
+    assert policy.needs_max_budget is True
+
+
+@pytest.mark.parametrize("marker", ["under", "below", "up to", "max", "maximum"])
+def test_english_maximum_markers(marker: str):
+    policy = parse_requirement(f"{marker} S$1,500")
+    assert policy.rent.min_monthly is None
+    assert policy.rent.max_monthly == 1500
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "S$1,000 to S$1,500",
+        "between S$1,000 and S$1,500",
+        "S$1,000-S$1,500",
+        "S$1,000~S$1,500",
+        "S$1,000부터 S$1,500까지",
+    ],
+)
+def test_range_markers(message: str):
+    policy = parse_requirement(message)
+    assert policy.rent.min_monthly == 1000
+    assert policy.rent.max_monthly == 1500
+
+
+def test_korean_budget_markers():
+    minimum = parse_requirement("월세 1000달러 이상이고 요리 가능한 방")
+    maximum = parse_requirement("월세 1500달러 이하")
+    rental_range = parse_requirement("1100달러부터 1500달러까지")
+
+    assert (minimum.rent.min_monthly, minimum.rent.max_monthly) == (1000, None)
+    assert minimum.hard_constraints.cooking_allowed is True
+    assert (maximum.rent.min_monthly, maximum.rent.max_monthly) == (None, 1500)
+    assert (rental_range.rent.min_monthly, rental_range.rent.max_monthly) == (1100, 1500)
+
+
+def test_rental_fields_are_extracted_in_english():
+    policy = parse_requirement(
+        "Need a common room near Clementi MRT, visitors allowed, moving in 1 October, 6 month lease"
+    )
+    assert policy.room_type == "COMMON_ROOM"
+    assert policy.area.mrt_names == ["Clementi MRT"]
+    assert policy.move_in_date == "1 October"
+    assert policy.lease_duration_months == 6
+    assert policy.preferences.visitors_allowed is True
+
+
+def test_supported_room_types_and_one_year_lease():
+    assert parse_requirement("master room").room_type == "MASTER_ROOM"
+    studio = parse_requirement("studio, one year lease")
+    assert studio.room_type == "STUDIO"
+    assert studio.lease_duration_months == 12
+
+
+def test_korean_location_visitors_move_in_and_lease():
+    policy = parse_requirement("클레멘티 MRT 근처, 방문객 가능한 방, 10월 입주, 6개월 계약")
+    assert "Clementi" in policy.area.names
+    assert policy.area.mrt_names == ["Clementi MRT"]
+    assert policy.preferences.visitors_allowed is True
+    assert policy.move_in_date == "October"
+    assert policy.lease_duration_months == 6
+
+
+def test_restrictive_cooking_and_visitor_phrases():
+    policy = parse_requirement("No cooking and no visitors")
+    assert policy.hard_constraints.cooking_allowed is False
+    assert policy.preferences.visitors_allowed is False
+
+
+def test_unqualified_amount_is_not_fabricated_as_budget():
+    policy = parse_requirement("Clementi S$1,500")
+    assert policy.rent.min_monthly is None
+    assert policy.rent.max_monthly is None
+
+
+def test_contradictory_range_produces_warning():
+    policy = parse_requirement("above S$1,800 and under S$1,200")
+    assert policy.rent.min_monthly == 1800
+    assert policy.rent.max_monthly == 1200
+    assert policy.warnings
+    assert "rent_range" in policy.unknowns_to_ask

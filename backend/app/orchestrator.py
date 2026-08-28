@@ -79,6 +79,15 @@ def handle_chat(session_id: str, message: str) -> dict:
     )
     store.search_policies[session_id] = policy
 
+    if policy.warnings:
+        return {
+            "session_id": session_id,
+            "policy": policy,
+            "reply": "The rent range is contradictory. What minimum and maximum monthly rent should I use?",
+            "listings": [],
+            "activity": ["Requirement parsed", "Rent range clarification requested"],
+        }
+
     if policy.needs_max_budget:
         return {
             "session_id": session_id,
