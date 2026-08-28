@@ -12,7 +12,11 @@ type FactLoadState =
   | { status: "ready"; facts: LivingConditionFact[] }
   | { status: "error"; message: string };
 
-export function PropertyDetail({ listing }: { listing: ListingCard }) {
+export function PropertyDetail({ listing, factRefreshVersion, conversationRefreshVersion }: {
+  listing: ListingCard;
+  factRefreshVersion: number;
+  conversationRefreshVersion: number;
+}) {
   const [activeDetail, setActiveDetail] = useState<"living" | "whatsapp" | "timeline">("living");
   const [factState, setFactState] = useState<FactLoadState>({ status: "loading" });
   const [followUpMessage, setFollowUpMessage] = useState<string | null>(null);
@@ -41,7 +45,7 @@ export function PropertyDetail({ listing }: { listing: ListingCard }) {
     return () => {
       isCurrent = false;
     };
-  }, [listing.listing_id]);
+  }, [listing.listing_id, factRefreshVersion]);
 
   const facts = factState.status === "ready" ? factState.facts : [];
   const needsFollowUp = facts.some((fact) => fact.needs_follow_up);
@@ -82,10 +86,10 @@ export function PropertyDetail({ listing }: { listing: ListingCard }) {
         </div>
       ) : null}
       {activeDetail === "whatsapp" ? (
-        <WhatsAppThread key={`${listing.listing_id}-thread`} listingId={listing.listing_id} facts={facts} />
+        <WhatsAppThread listingId={listing.listing_id} facts={facts} refreshVersion={conversationRefreshVersion} />
       ) : null}
       {activeDetail === "timeline" ? (
-        <WhatsAppThread key={`${listing.listing_id}-timeline`} listingId={listing.listing_id} facts={facts} view="timeline" />
+        <WhatsAppThread listingId={listing.listing_id} facts={facts} view="timeline" refreshVersion={conversationRefreshVersion} />
       ) : null}
     </section>
   );

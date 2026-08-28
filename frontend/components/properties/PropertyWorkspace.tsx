@@ -22,7 +22,9 @@ export function PropertyWorkspace({
   onRetry,
   sessionId,
   onListingsRefresh,
-  onDemoRepliesApplied
+  onDemoRepliesApplied,
+  factVersions,
+  conversationVersions
 }: {
   loadState: ListingLoadState;
   listings: ListingCard[];
@@ -36,6 +38,8 @@ export function PropertyWorkspace({
   sessionId: string;
   onListingsRefresh: () => Promise<void>;
   onDemoRepliesApplied: (listingIds: string[]) => void;
+  factVersions: Record<string, number>;
+  conversationVersions: Record<string, number>;
 }) {
   const [isStartingOutreach, setIsStartingOutreach] = useState(false);
   const [isApplyingReplies, setIsApplyingReplies] = useState(false);
@@ -81,7 +85,6 @@ export function PropertyWorkspace({
       const result = await applyDemoReplies();
       setReplyResult(result);
       onDemoRepliesApplied(result.follow_up_required);
-      await onListingsRefresh();
     } catch (error: unknown) {
       const message = error instanceof Error
         ? error.message
@@ -130,7 +133,13 @@ export function PropertyWorkspace({
           selected={listing.listing_id === selected?.listing_id}
           onSelect={() => onSelectListing(listing.listing_id)}
         />
-        {listing.listing_id === selected?.listing_id ? <PropertyDetail listing={listing} /> : null}
+        {listing.listing_id === selected?.listing_id ? (
+          <PropertyDetail
+            listing={listing}
+            factRefreshVersion={factVersions[listing.listing_id] ?? 0}
+            conversationRefreshVersion={conversationVersions[listing.listing_id] ?? 0}
+          />
+        ) : null}
       </div>
     ));
   }

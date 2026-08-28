@@ -57,6 +57,25 @@ a {
   font-size: 14px;
 }
 
+.realtimeStatus {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 12px;
+  font-size: 12px;
+}
+
+.realtimeStatus::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #8a8f98;
+}
+
+.realtimeStatus.connected::before { background: #2f9e64; }
+.realtimeStatus.connecting::before { background: #d38b23; }
+
 .split {
   flex: 1;
   display: grid;

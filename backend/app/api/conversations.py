@@ -10,6 +10,7 @@ from backend.app.domain.conversation import (
     MessageDirection,
 )
 from backend.app.domain.outreach import OutreachStatus
+from backend.app.events.event_bus import event_bus
 from backend.app.persistence.database import store
 
 
@@ -84,6 +85,14 @@ def create_follow_up(listing_id: str, request: FollowUpRequest) -> FollowUpRespo
         outreach.status = OutreachStatus.FOLLOW_UP_REQUIRED
         outreach.follow_up_required = True
         outreach.follow_up_reason = "Follow-up message prepared for user review"
+    event_bus.publish(
+        "FOLLOW_UP_REQUIRED",
+        {
+            "listing_id": listing_id,
+            "message_id": None,
+            "status": "prepared",
+        },
+    )
     return FollowUpResponse(
         listing_id=listing_id,
         message=FollowUpMessageResponse(

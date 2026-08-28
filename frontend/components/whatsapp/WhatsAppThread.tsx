@@ -10,10 +10,11 @@ type ConversationLoadState =
   | { status: "ready"; messages: ConversationMessage[] }
   | { status: "error"; message: string };
 
-export function WhatsAppThread({ listingId, facts, view = "thread" }: {
+export function WhatsAppThread({ listingId, facts, view = "thread", refreshVersion = 0 }: {
   listingId: string;
   facts: LivingConditionFact[];
   view?: "thread" | "timeline";
+  refreshVersion?: number;
 }) {
   const [loadState, setLoadState] = useState<ConversationLoadState>({ status: "loading" });
 
@@ -30,7 +31,7 @@ export function WhatsAppThread({ listingId, facts, view = "thread" }: {
         setLoadState({ status: "error", message });
       });
     return () => { isCurrent = false; };
-  }, [listingId]);
+  }, [listingId, refreshVersion]);
 
   if (loadState.status === "loading") return <p className="conversationState">Loading conversation...</p>;
   if (loadState.status === "error") return <p className="conversationState error" role="alert">{loadState.message}</p>;
@@ -55,9 +56,18 @@ export function WhatsAppThread({ listingId, facts, view = "thread" }: {
 
 function ContactTimeline({ messages, facts }: { messages: ConversationMessage[]; facts: LivingConditionFact[] }) {
   const factsById = new Map(facts.map((fact) => [fact.fact_id, fact]));
+  const chronologicalMessages = messages
+    .map((message, index) => ({ message, index, timestamp: parseTimestamp(message.created_at) }))
+    .sort((left, right) => {
+      if (left.timestamp === null && right.timestamp === null) return left.index - right.index;
+      if (left.timestamp === null) return 1;
+      if (right.timestamp === null) return -1;
+      return left.timestamp - right.timestamp || left.index - right.index;
+    })
+    .map(({ message }) => message);
   return (
     <ol className="contactTimeline">
-      {messages.map((message, index) => {
+      {chronologicalMessages.map((message, index) => {
         const sourceFacts = message.source_fact_ids
           .map((factId) => factsById.get(factId))
           .filter((fact): fact is LivingConditionFact => fact !== undefined);
@@ -83,6 +93,12 @@ function ContactTimeline({ messages, facts }: { messages: ConversationMessage[];
       })}
     </ol>
   );
+}
+
+function parseTimestamp(value: string | null): number | null {
+  if (!value) return null;
+  const timestamp = new Date(value).getTime();
+  return Number.isNaN(timestamp) ? null : timestamp;
 }
 
 function MessageMetadata({ message }: { message: ConversationMessage }) {

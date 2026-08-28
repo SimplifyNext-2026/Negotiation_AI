@@ -17,6 +17,7 @@ from backend.app.domain.conversation import (
 )
 from backend.app.domain.living_condition import LivingConditionField
 from backend.app.domain.outreach import OutreachStatus
+from backend.app.events.event_bus import event_bus
 from backend.app.domain.search_policy import UserSearchPolicy, merge_search_policies
 from backend.app.outreach.outreach_manager import prepare_outreach
 from backend.app.persistence.database import store
@@ -36,7 +37,7 @@ def import_listings(path: Path, permission_reference: str) -> dict:
     store.validation_errors = result["errors"]
     import_record = result["import_record"]
     invalid_row_count = import_record.row_count - import_record.valid_row_count
-    return {
+    summary = {
         "status": "ready" if invalid_row_count == 0 else "partial",
         "import_id": import_record.import_id,
         "row_count": import_record.row_count,
@@ -48,6 +49,16 @@ def import_listings(path: Path, permission_reference: str) -> dict:
         "consents_attached": len(result["consents"]) == len(result["listings"]),
         "validation_errors": result["errors"],
     }
+    if result["listings"]:
+        event_bus.publish(
+            "LISTINGS_IMPORTED",
+            {
+                "import_id": import_record.import_id,
+                "listing_count": len(result["listings"]),
+                "status": summary["status"],
+            },
+        )
+    return summary
 
 
 def handle_chat(session_id: str, message: str) -> dict:
@@ -79,11 +90,22 @@ def handle_chat(session_id: str, message: str) -> dict:
 
     matches = filter_listings(list(store.listings.values()), policy)
     ranked = rank_listings(matches, policy)
+    selected = ranked[:5]
+    for rank, listing in enumerate(selected, start=1):
+        event_bus.publish(
+            "LISTING_MATCHED",
+            {
+                "session_id": session_id,
+                "listing_id": listing.listing_id,
+                "rank": rank,
+                "status": listing.state.value,
+            },
+        )
     return {
         "session_id": session_id,
         "policy": policy,
         "reply": f"{len(ranked)} approved listings match the basic requirements. The top {min(5, len(ranked))} are ready for outreach.",
-        "listings": _listing_cards(ranked[:5]),
+        "listings": _listing_cards(selected),
         "activity": ["Approved CSV checked", f"{len(ranked)} listings matched", f"{min(5, len(ranked))} outreach candidates selected"],
     }
 
@@ -111,7 +133,7 @@ def _listing_cards(listings: list[Listing]) -> list[ListingCard]:
     )
 
 
-def start_outreach(listing_ids: list[str]) -> dict:
+def start_outreach(listing_ids: list[str], session_id: str | None = None) -> dict:
     messaging = SimulatorAdapter()
     sent: list[dict] = []
     blocked: list[str] = []
@@ -132,6 +154,15 @@ def start_outreach(listing_ids: list[str]) -> dict:
             no_consent.append(listing_id)
             continue
         result = messaging.send_message(contact.phone, message)
+        event_bus.publish(
+            "OUTREACH_STARTED",
+            {
+                "session_id": session_id,
+                "listing_id": listing_id,
+                "outreach_id": session.outreach_id,
+                "status": session.status.value,
+            },
+        )
         store.messages.setdefault(listing_id, []).append(
             ConversationMessage(
                 message_id=result.get("message_id"),
@@ -143,6 +174,16 @@ def start_outreach(listing_ids: list[str]) -> dict:
                 delivery_status=result.get("status"),
                 channel=result.get("channel"),
             )
+        )
+        event_bus.publish(
+            "MESSAGE_SENT",
+            {
+                "session_id": session_id,
+                "listing_id": listing_id,
+                "message_id": result.get("message_id"),
+                "channel": result.get("channel"),
+                "status": result.get("status"),
+            },
         )
         sent.append({"listing_id": listing_id, "outreach": session, "delivery": result})
         waiting.append(listing_id)
@@ -206,7 +247,8 @@ def ingest_demo_reply(
         received_at,
     )
     messages = store.messages.setdefault(listing_id, [])
-    if not any(message.message_id == message_id for message in messages):
+    is_new_message = not any(message.message_id == message_id for message in messages)
+    if is_new_message:
         messages.append(
             ConversationMessage(
                 message_id=message_id,
@@ -217,6 +259,14 @@ def ingest_demo_reply(
                 created_at=received_at,
             )
         )
+        event_bus.publish(
+            "MESSAGE_RECEIVED",
+            {
+                "listing_id": listing_id,
+                "message_id": message_id,
+                "status": "received",
+            },
+        )
     new_fact_ids = {fact.fact_id for fact in facts}
     existing_facts = [
         fact
@@ -224,7 +274,36 @@ def ingest_demo_reply(
         if fact.fact_id not in new_fact_ids
     ]
     store.facts[listing_id] = [*existing_facts, *facts]
+    if is_new_message:
+        for fact in facts:
+            fact_payload = {
+                "listing_id": listing_id,
+                "message_id": message_id,
+                "fact_id": fact.fact_id,
+                "field": fact.field.value,
+                "needs_follow_up": fact.needs_follow_up,
+            }
+            event_bus.publish("FACT_EXTRACTED", fact_payload)
+            if (
+                fact.field == LivingConditionField.ADDITIONAL_PHOTO_STATUS
+                and fact.normalized_value == "AVAILABLE"
+            ):
+                event_bus.publish("NEW_PHOTO_RECEIVED", fact_payload)
+            if (
+                fact.field == LivingConditionField.AVAILABILITY
+                and fact.normalized_value == "AVAILABLE_CONFIRMED"
+            ):
+                event_bus.publish("AVAILABILITY_CONFIRMED", fact_payload)
+    previously_required_review = listing.state == ListingState.USER_REVIEW
     follow_up_required = _sync_listing_reply_state(listing_id)
+    if is_new_message and follow_up_required and not previously_required_review:
+        review_payload = {
+            "listing_id": listing_id,
+            "message_id": message_id,
+            "status": ListingState.USER_REVIEW.value,
+        }
+        event_bus.publish("FOLLOW_UP_REQUIRED", review_payload)
+        event_bus.publish("USER_REVIEW_REQUIRED", review_payload)
     return {
         "listing_id": listing_id,
         "facts": facts,

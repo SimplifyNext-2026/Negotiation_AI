@@ -76,6 +76,14 @@ export async function fetchListingFacts(listingId: string): Promise<LivingCondit
   return response.json();
 }
 
+export async function fetchListingCard(listingId: string): Promise<ListingCard> {
+  const response = await fetch(`${API_BASE}/api/listings/${listingId}`);
+  if (!response.ok) {
+    throw new Error(await responseError(response, "Listing could not be refreshed"));
+  }
+  return response.json();
+}
+
 export async function fetchListingConversation(listingId: string): Promise<ConversationMessage[]> {
   const response = await fetch(`${API_BASE}/api/listings/${listingId}/conversation`);
   if (!response.ok) {
