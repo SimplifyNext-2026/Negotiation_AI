@@ -100,7 +100,7 @@ def test_follow_up_endpoint_stores_generated_message_without_sending_whatsapp() 
     assert "negot" not in body["message"]["body"].casefold()
 
     conversation = client.get("/api/listings/CSV_002/conversation").json()
-    assert conversation[-1]["type"] == "FOLLOW_UP"
+    assert conversation[-1]["message_type"] == "FOLLOW_UP"
 
 
 def test_ambiguous_reply_creates_follow_up_required_facts() -> None:

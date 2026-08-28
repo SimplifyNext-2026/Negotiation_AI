@@ -4,6 +4,11 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from backend.app.agents.followup_agent import build_follow_up
+from backend.app.domain.conversation import (
+    ConversationMessage,
+    ConversationSender,
+    MessageDirection,
+)
 from backend.app.domain.outreach import OutreachStatus
 from backend.app.persistence.database import store
 
@@ -15,15 +20,39 @@ class FollowUpRequest(BaseModel):
     body: str | None = None
 
 
+class FollowUpMessageResponse(BaseModel):
+    sender: str
+    body: str
+    type: str
+    created_at: str
+
+
 class FollowUpResponse(BaseModel):
     listing_id: str
-    message: dict
+    message: FollowUpMessageResponse
     follow_up_count: int
 
 
-@router.get("/{listing_id}/conversation")
-def get_conversation(listing_id: str):
-    return store.messages.get(listing_id, [])
+@router.get("/{listing_id}/conversation", response_model=list[ConversationMessage])
+def get_conversation(listing_id: str) -> list[ConversationMessage]:
+    if listing_id not in store.listings:
+        raise HTTPException(status_code=404, detail="Listing not found")
+
+    fact_ids_by_message: dict[str, list[str]] = {}
+    for fact in store.facts.get(listing_id, []):
+        if fact.source_message_id is not None:
+            fact_ids_by_message.setdefault(fact.source_message_id, []).append(fact.fact_id)
+
+    return [
+        message.model_copy(
+            update={
+                "source_fact_ids": fact_ids_by_message.get(message.message_id, [])
+                if message.message_id is not None
+                else []
+            }
+        )
+        for message in store.messages.get(listing_id, [])
+    ]
 
 
 @router.post("/{listing_id}/follow-ups", response_model=FollowUpResponse)
@@ -42,12 +71,13 @@ def create_follow_up(listing_id: str, request: FollowUpRequest) -> FollowUpRespo
     if not body:
         raise HTTPException(status_code=422, detail="No follow-up is required for this listing")
 
-    message = {
-        "sender": "Agent",
-        "body": body,
-        "type": "FOLLOW_UP",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
+    message = ConversationMessage(
+        sender=ConversationSender.AGENT,
+        direction=MessageDirection.OUTBOUND,
+        body=body,
+        message_type="FOLLOW_UP",
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
     store.messages.setdefault(listing_id, []).append(message)
     outreach = store.outreach.get(listing_id)
     if outreach is not None:
@@ -56,6 +86,11 @@ def create_follow_up(listing_id: str, request: FollowUpRequest) -> FollowUpRespo
         outreach.follow_up_reason = "Follow-up message prepared for user review"
     return FollowUpResponse(
         listing_id=listing_id,
-        message=message,
+        message=FollowUpMessageResponse(
+            sender=message.sender.value,
+            body=message.body,
+            type=message.message_type or "FOLLOW_UP",
+            created_at=message.created_at or "",
+        ),
         follow_up_count=len(follow_up_messages),
     )

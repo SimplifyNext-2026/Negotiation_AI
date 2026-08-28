@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from backend.app.adapters.messaging.simulator import SimulatorAdapter
 from backend.app.adapters.property.company_csv import CompanyListingCsvAdapter
@@ -9,6 +10,11 @@ from backend.app.agents.requirement_agent import (
 )
 from backend.app.config import settings
 from backend.app.domain.listing import Listing, ListingCard, ListingState
+from backend.app.domain.conversation import (
+    ConversationMessage,
+    ConversationSender,
+    MessageDirection,
+)
 from backend.app.domain.living_condition import LivingConditionField
 from backend.app.domain.outreach import OutreachStatus
 from backend.app.domain.search_policy import UserSearchPolicy, merge_search_policies
@@ -126,7 +132,18 @@ def start_outreach(listing_ids: list[str]) -> dict:
             no_consent.append(listing_id)
             continue
         result = messaging.send_message(contact.phone, message)
-        store.messages.setdefault(listing_id, []).append({"sender": "Agent", "body": message, "delivery": result})
+        store.messages.setdefault(listing_id, []).append(
+            ConversationMessage(
+                message_id=result.get("message_id"),
+                sender=ConversationSender.AGENT,
+                direction=MessageDirection.OUTBOUND,
+                body=message,
+                message_type="INITIAL_OUTREACH",
+                created_at=datetime.now(timezone.utc).isoformat(),
+                delivery_status=result.get("status"),
+                channel=result.get("channel"),
+            )
+        )
         sent.append({"listing_id": listing_id, "outreach": session, "delivery": result})
         waiting.append(listing_id)
     return {
@@ -180,10 +197,26 @@ def ingest_demo_reply(
     verified_at: str | None = None,
 ) -> dict:
     listing = store.listings[listing_id]
-    facts = extract_facts(listing_id, message_id, text, listing.monthly_rent, verified_at)
+    received_at = verified_at or datetime.now(timezone.utc).isoformat()
+    facts = extract_facts(
+        listing_id,
+        message_id,
+        text,
+        listing.monthly_rent,
+        received_at,
+    )
     messages = store.messages.setdefault(listing_id, [])
-    if not any(message.get("message_id") == message_id for message in messages):
-        messages.append({"sender": "Contact", "body": text, "message_id": message_id})
+    if not any(message.message_id == message_id for message in messages):
+        messages.append(
+            ConversationMessage(
+                message_id=message_id,
+                sender=ConversationSender.CONTACT,
+                direction=MessageDirection.INBOUND,
+                body=text,
+                message_type="REPLY",
+                created_at=received_at,
+            )
+        )
     new_fact_ids = {fact.fact_id for fact in facts}
     existing_facts = [
         fact
