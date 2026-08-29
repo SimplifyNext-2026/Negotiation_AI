@@ -1,3 +1,5 @@
+import type { ListingStatusLabel } from "./displayText";
+
 export type DemoListing = {
   listing_id: string;
   title: string;
@@ -22,8 +24,8 @@ export type DemoListing = {
   answer_progress: number;
   answer_total: number;
   last_updated: string;
-  status_label: string;
-  filter_tags: string[];
+  status_label: ListingStatusLabel;
+  filter_tags: ListingStatusLabel[];
   score: number;
   reasons: string[];
 };
@@ -54,8 +56,8 @@ export type ListingCard = {
   answer_progress: number;
   answer_total: number;
   last_updated: string;
-  status_label: string;
-  filter_tags: string[];
+  status_label: ListingStatusLabel;
+  filter_tags: ListingStatusLabel[];
   score: number;
   reasons: string[];
 };

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { fetchListingConversation } from "../../services/api";
+import { formatBackendLabel, formatStatusLabel } from "../../services/displayText";
 import { ConversationMessage, LivingConditionFact } from "../../services/types";
 
 type ConversationLoadState =
@@ -84,7 +85,7 @@ function ContactTimeline({ messages, facts }: { messages: ConversationMessage[];
               {sourceFacts.length > 0 ? (
                 <div className="extractedFacts">
                   <strong>Facts extracted</strong>
-                  <ul>{sourceFacts.map((fact) => <li key={fact.fact_id}>{formatField(fact.field)} · source {fact.source_message_id}</li>)}</ul>
+                  <ul>{sourceFacts.map((fact) => <li key={fact.fact_id}>{formatField(fact.field)}; source {fact.source_message_id}</li>)}</ul>
                 </div>
               ) : null}
             </div>
@@ -105,8 +106,8 @@ function MessageMetadata({ message }: { message: ConversationMessage }) {
   return (
     <div className="messageMetadata">
       {message.message_id ? <span>Message ID: {message.message_id}</span> : null}
-      {message.direction === "outbound" && message.delivery_status ? <span className="deliveryStatus">Delivery: {message.delivery_status}</span> : null}
-      {message.channel ? <span>Channel: {message.channel}</span> : null}
+      {message.direction === "outbound" && message.delivery_status ? <span className="deliveryStatus">Delivery: {formatStatusLabel(message.delivery_status)}</span> : null}
+      {message.channel ? <span>Channel: {formatBackendLabel(message.channel)}</span> : null}
       {message.source_fact_ids.length > 0 ? <span>{message.source_fact_ids.length} parsed fact{message.source_fact_ids.length === 1 ? "" : "s"}</span> : null}
     </div>
   );
@@ -115,7 +116,7 @@ function MessageMetadata({ message }: { message: ConversationMessage }) {
 function timelineLabel(message: ConversationMessage): string {
   if (message.message_type === "FOLLOW_UP") return "Follow-up prepared";
   if (message.direction === "inbound") return "Contact reply received";
-  return message.delivery_status ? `Outreach sent · ${message.delivery_status}` : "Agent message prepared";
+  return message.delivery_status ? `Outreach sent: ${formatStatusLabel(message.delivery_status)}` : "Agent message prepared";
 }
 
 function formatTimestamp(value: string): string {
@@ -124,5 +125,5 @@ function formatTimestamp(value: string): string {
 }
 
 function formatField(field: string): string {
-  return field.toLowerCase().split("_").map((part) => part[0].toUpperCase() + part.slice(1)).join(" ");
+  return formatBackendLabel(field);
 }

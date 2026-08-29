@@ -1,4 +1,5 @@
 import { ListingCard, LivingConditionFact } from "../../services/types";
+import { formatBackendLabel } from "../../services/displayText";
 
 type FactLoadState =
   | { status: "loading" }
@@ -44,45 +45,47 @@ export function LivingConditionTable({
 
   const rows = buildRows(listing, loadState.facts);
   return (
-    <table className="table">
-      <thead>
-        <tr>
-          <th>Fact</th>
-          <th>Value</th>
-          <th>Normalized</th>
-          <th>Status</th>
-          <th>Source</th>
-          <th>Timestamp</th>
-          <th>Confidence</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={`${row.field}-${row.source}`} className={row.needsFollowUp ? "followUpRow" : undefined}>
-            <td>{row.label}</td>
-            <td>{row.value}</td>
-            <td>{row.normalized}</td>
-            <td>{row.status}</td>
-            <td>{row.source}</td>
-            <td>{row.timestamp}</td>
-            <td>{row.confidence}</td>
+    <div className="tableScroller" tabIndex={0} aria-label="Living condition facts">
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Fact</th>
+            <th>Value</th>
+            <th>Normalized</th>
+            <th>Status</th>
+            <th>Source</th>
+            <th>Timestamp</th>
+            <th>Confidence</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={`${row.field}-${row.source}`} className={row.needsFollowUp ? "followUpRow" : undefined}>
+              <td>{row.label}</td>
+              <td>{row.value}</td>
+              <td>{row.normalized}</td>
+              <td>{row.status}</td>
+              <td>{row.source}</td>
+              <td>{row.timestamp}</td>
+              <td>{row.confidence}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 function buildRows(listing: ListingCard, facts: LivingConditionFact[]) {
   const factRows = facts.map((fact) => ({
     field: fact.field,
-    label: fieldLabels[fact.field] ?? fact.field,
+    label: fieldLabels[fact.field] ?? formatBackendLabel(fact.field),
     value: displayValue(fact.value),
     normalized: displayValue(fact.normalized_value),
     status: fact.needs_follow_up ? "Follow-up required" : "Confirmed",
     source: fact.source_message_id
-      ? `${fact.source_type} ${fact.source_message_id}`
-      : fact.source_type,
+      ? `${formatBackendLabel(fact.source_type)} ${fact.source_message_id}`
+      : formatBackendLabel(fact.source_type),
     timestamp: fact.verified_at,
     confidence: fact.confidence.toFixed(2),
     needsFollowUp: fact.needs_follow_up
@@ -96,7 +99,7 @@ function buildRows(listing: ListingCard, facts: LivingConditionFact[]) {
       : `${listing.currency} ${listing.deposit_amount.toLocaleString()}`,
     normalized: listing.deposit_basis,
     status: "From listing",
-    source: "COMPANY_APPROVED_CSV",
+    source: formatBackendLabel("COMPANY_APPROVED_CSV"),
     timestamp: listing.last_updated,
     confidence: "1.00",
     needsFollowUp: false
@@ -111,7 +114,7 @@ function buildRows(listing: ListingCard, facts: LivingConditionFact[]) {
       value: listing[key],
       normalized: key === "utility" ? utilityType(listing[key]) : listing[key],
       status: listing[key] === "Unknown" ? "Unknown" : "From listing",
-      source: "COMPANY_APPROVED_CSV",
+      source: formatBackendLabel("COMPANY_APPROVED_CSV"),
       timestamp: listing.last_updated,
       confidence: listing[key] === "Unknown" ? "Pending" : "1.00",
       needsFollowUp: false

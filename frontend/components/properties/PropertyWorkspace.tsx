@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { applyDemoReplies, startOutreach } from "../../services/api";
+import { formatStatusLabel, type ListingFilter } from "../../services/displayText";
 import {
   DemoRepliesApplyResponse,
   ListingCard,
@@ -29,8 +30,8 @@ export function PropertyWorkspace({
   loadState: ListingLoadState;
   listings: ListingCard[];
   allListings: ListingCard[];
-  activeFilter: string;
-  onFilterChange: (filter: string) => void;
+  activeFilter: ListingFilter;
+  onFilterChange: (filter: ListingFilter) => void;
   selectedListingId: string | null;
   onSelectListing: (listingId: string) => void;
   emptyMessage: string;
@@ -46,7 +47,7 @@ export function PropertyWorkspace({
   const [outreachResult, setOutreachResult] = useState<OutreachStartResponse | null>(null);
   const [replyResult, setReplyResult] = useState<DemoRepliesApplyResponse | null>(null);
   const [outreachError, setOutreachError] = useState<string | null>(null);
-  const filters = useMemo(() => [
+  const filters = useMemo<ListingFilter[]>(() => [
     "All",
     ...Array.from(new Set(allListings.flatMap((listing) => [
       listing.status_label,
@@ -179,12 +180,12 @@ export function PropertyWorkspace({
         ) : null}
         {outreachResult ? (
           <p className="outreachNotice" aria-live="polite">
-            {outreachResult.sent.length} sent - {outreachResult.failed.length} failed - {outreachResult.waiting.length} waiting - {outreachResult.no_consent.length} no consent - {outreachResult.blocked.length} blocked
+            {outreachResult.sent.length} sent; {outreachResult.failed.length} failed; {outreachResult.waiting.length} waiting; {outreachResult.no_consent.length} no consent; {outreachResult.blocked.length} blocked
           </p>
         ) : null}
         {replyResult ? (
           <p className="outreachNotice" aria-live="polite">
-            {replyResult.applied_count} replies applied - {replyResult.follow_up_required.length} need follow-up - {replyResult.skipped.length} skipped
+            {replyResult.applied_count} replies applied; {replyResult.follow_up_required.length} need follow-up; {replyResult.skipped.length} skipped
           </p>
         ) : null}
         <div className="filters">
@@ -195,7 +196,7 @@ export function PropertyWorkspace({
               type="button"
               onClick={() => onFilterChange(filter)}
             >
-              {filter}
+              {formatStatusLabel(filter)}
             </button>
           ))}
         </div>

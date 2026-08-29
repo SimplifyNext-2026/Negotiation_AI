@@ -31,7 +31,7 @@ a {
 }
 
 .topbar {
-  height: 64px;
+  min-height: 64px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -52,6 +52,10 @@ a {
 }
 
 .liveStatus {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
   color: var(--accent);
   font-weight: 700;
   font-size: 14px;
@@ -203,6 +207,12 @@ a {
 }
 
 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
@@ -210,6 +220,8 @@ button {
   padding: 9px 12px;
   cursor: pointer;
   font-weight: 700;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 button.primary {
@@ -237,6 +249,7 @@ input:disabled {
 
 .workspaceTitleRow {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -244,6 +257,7 @@ input:disabled {
 }
 
 .outreachControls {
+  min-width: 0;
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
@@ -350,11 +364,14 @@ input:disabled {
 }
 
 .cardTitle h3 {
+  min-width: 0;
   margin: 0;
   font-size: 16px;
+  overflow-wrap: anywhere;
 }
 
 .score {
+  flex: 0 0 auto;
   color: var(--accent);
   font-weight: 800;
 }
@@ -365,12 +382,14 @@ input:disabled {
 .reason {
   font-size: 13px;
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .price {
   margin: 10px 0;
   font-size: 18px;
   font-weight: 800;
+  overflow-wrap: anywhere;
 }
 
 .facts {
@@ -388,9 +407,16 @@ input:disabled {
   padding-bottom: 6px;
 }
 
+.fact span,
+.fact strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .fact strong {
   color: var(--ink);
   font-weight: 700;
+  text-align: right;
 }
 
 .progress {
@@ -409,8 +435,14 @@ input:disabled {
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
+}
+
+.actions a {
+  min-width: 0;
+  text-decoration: none;
 }
 
 .detail {
@@ -423,6 +455,13 @@ input:disabled {
   display: flex;
   gap: 6px;
   margin-bottom: 12px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.tabs button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .tabs button.active {
@@ -433,8 +472,14 @@ input:disabled {
 
 .table {
   width: 100%;
+  min-width: 720px;
   border-collapse: collapse;
   font-size: 13px;
+}
+
+.tableScroller {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .table th,
@@ -530,6 +575,11 @@ input:disabled {
   margin-top: 7px;
 }
 
+.messageMetadata span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .deliveryStatus {
   color: var(--accent);
   font-weight: 700;
@@ -616,5 +666,57 @@ input:disabled {
   .workspace {
     height: auto;
     min-height: 70vh;
+  }
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 12px 16px;
+  }
+
+  .liveStatus {
+    justify-content: flex-start;
+    font-size: 12px;
+  }
+
+  .chatScroll,
+  .workspaceScroll {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .activity,
+  .composer {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .workspaceHeader {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .workspaceTitleRow {
+    align-items: stretch;
+  }
+
+  .outreachControls {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .outreachControls button {
+    flex: 1 1 140px;
+  }
+
+  .facts {
+    grid-template-columns: 1fr;
+  }
+
+  .message {
+    max-width: 94%;
   }
 }

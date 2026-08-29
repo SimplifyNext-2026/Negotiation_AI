@@ -3,6 +3,7 @@ node_modules/
 frontend/.next/
 frontend/node_modules/
 *.log
+*.tsbuildinfo
 .pytest_cache/
 __pycache__/
 *.pyc

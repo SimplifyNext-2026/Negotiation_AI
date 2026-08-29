@@ -45,7 +45,7 @@ export function AgentActivity({
         ))}
         {summary.invalid_row_count > 0 ? (
           <li className="activityWarning">
-            {summary.invalid_row_count} invalid rows skipped - {summary.validation_errors.length} validation errors
+            {summary.invalid_row_count} invalid rows skipped; {summary.validation_errors.length} validation errors
           </li>
         ) : null}
         {chatActivities.map((activity) => (

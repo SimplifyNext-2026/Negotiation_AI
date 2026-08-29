@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChatPanel } from "../components/chat/ChatPanel";
 import { PropertyWorkspace } from "../components/properties/PropertyWorkspace";
 import { fetchListingCard, fetchListingCards, importSeedListings } from "../services/api";
+import type { ListingFilter } from "../services/displayText";
 import { DomainEventType, openEventStream, RealtimeConnectionState } from "../services/events";
 import { ChatResponse, ImportState, ListingLoadState } from "../services/types";
 
 const DEMO_SESSION_ID = "SESSION_001";
 
 export default function Page() {
-  const [activeFilter, setActiveFilter] = useState("All");
+  const [activeFilter, setActiveFilter] = useState<ListingFilter>("All");
   const [importState, setImportState] = useState<ImportState>({ status: "loading" });
   const [listingState, setListingState] = useState<ListingLoadState>({ status: "loading" });
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
@@ -164,7 +165,7 @@ export default function Page() {
       <header className="topbar">
         <div>
           <h1>Rental Finder</h1>
-          <p>Approved CSV workspace</p>
+          <p>Approved listings workspace</p>
         </div>
         <div className="liveStatus">
           <span className={`realtimeStatus ${realtimeState}`}>
@@ -173,7 +174,7 @@ export default function Page() {
           {importState.status === "loading" ? "Loading approved listings..." : null}
           {importState.status === "error" ? "Approved listing import failed" : null}
           {importState.status === "ready"
-            ? `${importState.summary.listing_count} listings - Approved CSV`
+            ? `${importState.summary.listing_count} approved listings`
             : null}
         </div>
       </header>

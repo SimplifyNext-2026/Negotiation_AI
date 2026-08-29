@@ -9,6 +9,7 @@
     "dev:backend": ".venv/bin/python -B -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000",
     "dev:frontend": "npm --prefix frontend run dev -- --hostname 127.0.0.1 --port 3000",
     "test": ".venv/bin/python -B -m pytest backend/tests",
+    "test:frontend": "npm --prefix frontend run check",
     "setup:backend": ".venv/bin/python -B -m pip install -r backend/requirements.txt"
   },
   "devDependencies": {

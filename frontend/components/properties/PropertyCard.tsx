@@ -33,12 +33,12 @@ export function PropertyCard({
             <div className="score">{listing.score}/100</div>
           </div>
           <div className="price">
-            {currencyLabel}{listing.monthly_rent.toLocaleString()} / month - {depositLabel}
+            {currencyLabel}{listing.monthly_rent.toLocaleString()} / month; {depositLabel}
           </div>
           <div className="meta">
-            {listing.address} - {mrtLabel}
+            {listing.address}; {mrtLabel}
             <br />
-            {listing.room_type} - {bathroomLabel}
+            {listing.room_type}; {bathroomLabel}
           </div>
           <div className="facts">
             <Fact label="Cooking" value={listing.cooking} />
@@ -53,7 +53,7 @@ export function PropertyCard({
           <OutreachStatus listing={listing} />
           <div className="reason">
             {listing.reasons.length > 0
-              ? listing.reasons.join(" - ")
+              ? listing.reasons.join("; ")
               : "Ranked from approved listing data"}
           </div>
           <div className="actions">
