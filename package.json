@@ -10,6 +10,7 @@
     "dev:frontend": "npm --prefix frontend run dev -- --hostname 127.0.0.1 --port 3000",
     "test": ".venv/bin/python -B -m pytest backend/tests",
     "test:frontend": "npm --prefix frontend run check",
+    "test:ui": "npm --prefix frontend run test:ui",
     "setup:backend": ".venv/bin/python -B -m pip install -r backend/requirements.txt"
   },
   "devDependencies": {

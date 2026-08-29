@@ -149,7 +149,7 @@ export function ChatPanel({
           aria-label={isSubmitting ? "Sending message" : "Send message"}
           disabled={isSubmitting || chatUnavailable || !input.trim()}
         >
-          {isSubmitting ? "Sending..." : <Send size={16} />}
+          {isSubmitting ? "Sending..." : <Send size={16} aria-hidden="true" focusable="false" />}
         </button>
       </form>
     </section>

@@ -127,29 +127,34 @@ export function PropertyWorkspace({
       </div>
     );
   } else {
-    workspaceContent = listings.map((listing) => (
-      <div key={listing.listing_id}>
-        <PropertyCard
-          listing={listing}
-          selected={listing.listing_id === selected?.listing_id}
-          onSelect={() => onSelectListing(listing.listing_id)}
-        />
-        {listing.listing_id === selected?.listing_id ? (
-          <PropertyDetail
+    workspaceContent = listings.map((listing) => {
+      const detailId = `listing-${listing.listing_id}-details`;
+      return (
+        <div key={listing.listing_id}>
+          <PropertyCard
             listing={listing}
-            factRefreshVersion={factVersions[listing.listing_id] ?? 0}
-            conversationRefreshVersion={conversationVersions[listing.listing_id] ?? 0}
+            selected={listing.listing_id === selected?.listing_id}
+            detailId={detailId}
+            onSelect={() => onSelectListing(listing.listing_id)}
           />
-        ) : null}
-      </div>
-    ));
+          {listing.listing_id === selected?.listing_id ? (
+            <PropertyDetail
+              id={detailId}
+              listing={listing}
+              factRefreshVersion={factVersions[listing.listing_id] ?? 0}
+              conversationRefreshVersion={conversationVersions[listing.listing_id] ?? 0}
+            />
+          ) : null}
+        </div>
+      );
+    });
   }
 
   return (
-    <section className="workspace">
+    <section className="workspace" aria-labelledby="property-workspace-title">
       <div className="workspaceHeader">
         <div className="workspaceTitleRow">
-          <h2>Property Workspace</h2>
+          <h2 id="property-workspace-title">Property Workspace</h2>
           <div className="outreachControls">
             <button
               type="button"
@@ -194,6 +199,7 @@ export function PropertyWorkspace({
               key={filter}
               className={`filter ${activeFilter === filter ? "active" : ""}`}
               type="button"
+              aria-pressed={activeFilter === filter}
               onClick={() => onFilterChange(filter)}
             >
               {formatStatusLabel(filter)}

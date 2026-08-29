@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
 import { createFollowUp, fetchListingFacts } from "../../services/api";
 import { ListingCard, LivingConditionFact } from "../../services/types";
@@ -12,16 +12,27 @@ type FactLoadState =
   | { status: "ready"; facts: LivingConditionFact[] }
   | { status: "error"; message: string };
 
-export function PropertyDetail({ listing, factRefreshVersion, conversationRefreshVersion }: {
+const DETAIL_TABS = [
+  { key: "living", label: "Living Conditions" },
+  { key: "whatsapp", label: "WhatsApp" },
+  { key: "timeline", label: "Contact Timeline" }
+] as const;
+
+type DetailTab = typeof DETAIL_TABS[number]["key"];
+
+export function PropertyDetail({ id, listing, factRefreshVersion, conversationRefreshVersion }: {
+  id: string;
   listing: ListingCard;
   factRefreshVersion: number;
   conversationRefreshVersion: number;
 }) {
-  const [activeDetail, setActiveDetail] = useState<"living" | "whatsapp" | "timeline">("living");
+  const [activeDetail, setActiveDetail] = useState<DetailTab>("living");
   const [factState, setFactState] = useState<FactLoadState>({ status: "loading" });
   const [followUpMessage, setFollowUpMessage] = useState<string | null>(null);
   const [followUpError, setFollowUpError] = useState<string | null>(null);
   const [isCreatingFollowUp, setIsCreatingFollowUp] = useState(false);
+  const tabListId = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -67,30 +78,86 @@ export function PropertyDetail({ listing, factRefreshVersion, conversationRefres
     }
   }
 
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
+    let nextIndex: number | null = null;
+
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % DETAIL_TABS.length;
+    if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + DETAIL_TABS.length) % DETAIL_TABS.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = DETAIL_TABS.length - 1;
+    if (nextIndex === null) return;
+
+    event.preventDefault();
+    const nextTab = DETAIL_TABS[nextIndex];
+    setActiveDetail(nextTab.key);
+    tabRefs.current[nextIndex]?.focus();
+  }
+
   return (
-    <section className="detail">
-      <div className="tabs">
-        <button type="button" className={activeDetail === "living" ? "active" : undefined} onClick={() => setActiveDetail("living")}>Living Conditions</button>
-        <button type="button" className={activeDetail === "whatsapp" ? "active" : undefined} onClick={() => setActiveDetail("whatsapp")}>WhatsApp</button>
-        <button type="button" className={activeDetail === "timeline" ? "active" : undefined} onClick={() => setActiveDetail("timeline")}>Contact Timeline</button>
+    <section className="detail" id={id} aria-label={`Details for ${listing.title}`}>
+      <div className="tabs" role="tablist" aria-label={`Listing details for ${listing.title}`} aria-orientation="horizontal">
+        {DETAIL_TABS.map((tab, index) => {
+          const selected = activeDetail === tab.key;
+          return (
+            <button
+              key={tab.key}
+              ref={(node) => { tabRefs.current[index] = node; }}
+              id={`${tabListId}-${tab.key}-tab`}
+              type="button"
+              role="tab"
+              className={selected ? "active" : undefined}
+              aria-selected={selected}
+              aria-controls={`${tabListId}-${tab.key}-panel`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => setActiveDetail(tab.key)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
-      {activeDetail === "living" ? <LivingConditionTable listing={listing} loadState={factState} /> : null}
-      {activeDetail === "living" && needsFollowUp ? (
-        <div className="followUpPanel">
-          <strong>Follow-up required</strong>
-          <button type="button" onClick={() => void handleCreateFollowUp()} disabled={isCreatingFollowUp}>
-            {isCreatingFollowUp ? "Preparing" : "Prepare follow-up"}
-          </button>
-          {followUpMessage ? <pre>{followUpMessage}</pre> : null}
-          {followUpError ? <p role="alert">{followUpError}</p> : null}
-        </div>
-      ) : null}
-      {activeDetail === "whatsapp" ? (
-        <WhatsAppThread listingId={listing.listing_id} facts={facts} refreshVersion={conversationRefreshVersion} />
-      ) : null}
-      {activeDetail === "timeline" ? (
-        <WhatsAppThread listingId={listing.listing_id} facts={facts} view="timeline" refreshVersion={conversationRefreshVersion} />
-      ) : null}
+      <div
+        id={`${tabListId}-living-panel`}
+        role="tabpanel"
+        aria-labelledby={`${tabListId}-living-tab`}
+        hidden={activeDetail !== "living"}
+        tabIndex={activeDetail === "living" ? 0 : -1}
+      >
+        {activeDetail === "living" ? <LivingConditionTable listing={listing} loadState={factState} /> : null}
+        {activeDetail === "living" && needsFollowUp ? (
+          <div className="followUpPanel">
+            <strong>Follow-up required</strong>
+            <button type="button" onClick={() => void handleCreateFollowUp()} disabled={isCreatingFollowUp}>
+              {isCreatingFollowUp ? "Preparing" : "Prepare follow-up"}
+            </button>
+            {followUpMessage ? <pre>{followUpMessage}</pre> : null}
+            {followUpError ? <p role="alert">{followUpError}</p> : null}
+          </div>
+        ) : null}
+      </div>
+      <div
+        id={`${tabListId}-whatsapp-panel`}
+        role="tabpanel"
+        aria-labelledby={`${tabListId}-whatsapp-tab`}
+        hidden={activeDetail !== "whatsapp"}
+        tabIndex={activeDetail === "whatsapp" ? 0 : -1}
+      >
+        {activeDetail === "whatsapp" ? (
+          <WhatsAppThread listingId={listing.listing_id} facts={facts} refreshVersion={conversationRefreshVersion} />
+        ) : null}
+      </div>
+      <div
+        id={`${tabListId}-timeline-panel`}
+        role="tabpanel"
+        aria-labelledby={`${tabListId}-timeline-tab`}
+        hidden={activeDetail !== "timeline"}
+        tabIndex={activeDetail === "timeline" ? 0 : -1}
+      >
+        {activeDetail === "timeline" ? (
+          <WhatsAppThread listingId={listing.listing_id} facts={facts} view="timeline" refreshVersion={conversationRefreshVersion} />
+        ) : null}
+      </div>
     </section>
   );
 }

@@ -4,6 +4,8 @@ frontend/.next/
 frontend/node_modules/
 *.log
 *.tsbuildinfo
+playwright-report/
+test-results/
 .pytest_cache/
 __pycache__/
 *.pyc

@@ -25,6 +25,8 @@ a {
 }
 
 .shell {
+  width: 100%;
+  min-width: 0;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -43,6 +45,10 @@ a {
 .topbar h1 {
   margin: 0;
   font-size: 20px;
+}
+
+.topbar > div {
+  min-width: 0;
 }
 
 .topbar p {
@@ -81,9 +87,10 @@ a {
 .realtimeStatus.connecting::before { background: #d38b23; }
 
 .split {
+  width: 100%;
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   min-height: 0;
 }
 
@@ -142,6 +149,7 @@ a {
 
 .message pre {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin: 0;
   font-family: inherit;
 }
@@ -193,6 +201,7 @@ a {
 
 .composer {
   display: flex;
+  min-width: 0;
   gap: 8px;
   padding: 14px 24px;
   border-top: 1px solid var(--line);
@@ -206,7 +215,8 @@ a {
   padding: 11px 12px;
 }
 
-button {
+button,
+.buttonLink {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -222,6 +232,8 @@ button {
   font-weight: 700;
   overflow-wrap: anywhere;
   text-align: center;
+  text-decoration: none;
+  line-height: normal;
 }
 
 button.primary {
@@ -234,6 +246,14 @@ button:disabled,
 input:disabled {
   cursor: not-allowed;
   opacity: 0.65;
+}
+
+button:focus-visible,
+.buttonLink:focus-visible,
+.tableScroller:focus-visible,
+[role="tabpanel"]:focus-visible {
+  outline: 3px solid rgba(15, 118, 110, 0.45);
+  outline-offset: 2px;
 }
 
 .workspace {
@@ -298,6 +318,10 @@ input:disabled {
   gap: 16px;
 }
 
+.workspaceScroll > div {
+  min-width: 0;
+}
+
 .workspaceState {
   min-height: 220px;
   display: flex;
@@ -326,6 +350,7 @@ input:disabled {
 }
 
 .card {
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
@@ -442,7 +467,6 @@ input:disabled {
 
 .actions a {
   min-width: 0;
-  text-decoration: none;
 }
 
 .detail {
@@ -666,6 +690,11 @@ input:disabled {
   .workspace {
     height: auto;
     min-height: 70vh;
+  }
+
+  .chatPanel {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
   }
 }
 
