@@ -1,7 +1,9 @@
 import json
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from backend.app.adapters.messaging.simulator import SimulatorAdapter
+from backend.app.adapters.messaging.base import MessagingAdapter, MessagingSendError
+from backend.app.adapters.messaging.factory import build_messaging_adapter
 from backend.app.adapters.property.company_csv import CompanyListingCsvAdapter
 from backend.app.agents.reply_extractor import extract_facts
 from backend.app.agents.requirement_agent import (
@@ -24,6 +26,9 @@ from backend.app.persistence.database import store
 from backend.app.property.filter import filter_listings
 from backend.app.property.card_view import build_listing_cards
 from backend.app.property.ranker import rank_listings
+
+
+logger = logging.getLogger(__name__)
 
 
 def import_listings(path: Path, permission_reference: str) -> dict:
@@ -142,9 +147,14 @@ def _listing_cards(listings: list[Listing]) -> list[ListingCard]:
     )
 
 
-def start_outreach(listing_ids: list[str], session_id: str | None = None) -> dict:
-    messaging = SimulatorAdapter()
+def start_outreach(
+    listing_ids: list[str],
+    session_id: str | None = None,
+    messaging: MessagingAdapter | None = None,
+) -> dict:
+    messaging = messaging or build_messaging_adapter(settings)
     sent: list[dict] = []
+    failed: list[dict] = []
     blocked: list[str] = []
     no_consent: list[str] = []
     waiting: list[str] = []
@@ -162,7 +172,6 @@ def start_outreach(listing_ids: list[str], session_id: str | None = None) -> dic
         if not message:
             no_consent.append(listing_id)
             continue
-        result = messaging.send_message(contact.phone, message)
         event_bus.publish(
             "OUTREACH_STARTED",
             {
@@ -172,17 +181,65 @@ def start_outreach(listing_ids: list[str], session_id: str | None = None) -> dic
                 "status": session.status.value,
             },
         )
+        try:
+            result = messaging.send_message(contact.phone, message)
+        except MessagingSendError as exc:
+            session.status = OutreachStatus.FAILED
+            store.outreach[listing_id] = session
+            messages = store.messages.get(listing_id, [])
+            messages.append(
+                ConversationMessage(
+                    message_id=None,
+                    sender=ConversationSender.AGENT,
+                    direction=MessageDirection.OUTBOUND,
+                    body=message,
+                    message_type="INITIAL_OUTREACH",
+                    created_at=datetime.now(timezone.utc).isoformat(),
+                    delivery_status="FAILED",
+                    channel=messaging.channel,
+                )
+            )
+            store.messages[listing_id] = messages
+            event_bus.publish(
+                "MESSAGE_SEND_FAILED",
+                {
+                    "session_id": session_id,
+                    "listing_id": listing_id,
+                    "outreach_id": session.outreach_id,
+                    "channel": messaging.channel,
+                    "error_code": exc.code,
+                },
+            )
+            logger.warning(
+                "Messaging send failed listing_id=%s outreach_id=%s "
+                "channel=%s error_code=%s",
+                listing_id,
+                session.outreach_id,
+                messaging.channel,
+                exc.code,
+            )
+            failed.append(
+                {
+                    "listing_id": listing_id,
+                    "outreach": session,
+                    "error_code": exc.code,
+                    "message": str(exc),
+                }
+            )
+            continue
+
+        delivery = result.model_dump()
         messages = store.messages.get(listing_id, [])
         messages.append(
             ConversationMessage(
-                message_id=result.get("message_id"),
+                message_id=result.message_id,
                 sender=ConversationSender.AGENT,
                 direction=MessageDirection.OUTBOUND,
                 body=message,
                 message_type="INITIAL_OUTREACH",
                 created_at=datetime.now(timezone.utc).isoformat(),
-                delivery_status=result.get("status"),
-                channel=result.get("channel"),
+                delivery_status=result.status,
+                channel=result.channel,
             )
         )
         store.messages[listing_id] = messages
@@ -191,15 +248,25 @@ def start_outreach(listing_ids: list[str], session_id: str | None = None) -> dic
             {
                 "session_id": session_id,
                 "listing_id": listing_id,
-                "message_id": result.get("message_id"),
-                "channel": result.get("channel"),
-                "status": result.get("status"),
+                "message_id": result.message_id,
+                "channel": result.channel,
+                "status": result.status,
             },
         )
-        sent.append({"listing_id": listing_id, "outreach": session, "delivery": result})
+        logger.info(
+            "Messaging send accepted listing_id=%s outreach_id=%s "
+            "message_id=%s channel=%s status=%s",
+            listing_id,
+            session.outreach_id,
+            result.message_id,
+            result.channel,
+            result.status,
+        )
+        sent.append({"listing_id": listing_id, "outreach": session, "delivery": delivery})
         waiting.append(listing_id)
     return {
         "sent": sent,
+        "failed": failed,
         "blocked": blocked,
         "no_consent": no_consent,
         "waiting": waiting,

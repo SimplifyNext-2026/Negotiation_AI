@@ -145,6 +145,12 @@ export type SentOutreach = {
 
 export type OutreachStartResponse = {
   sent: SentOutreach[];
+  failed: Array<{
+    listing_id: string;
+    outreach: SentOutreach["outreach"];
+    error_code: string;
+    message: string;
+  }>;
   blocked: string[];
   no_consent: string[];
   waiting: string[];

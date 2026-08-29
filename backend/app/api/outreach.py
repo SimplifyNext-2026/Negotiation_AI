@@ -1,5 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+from backend.app.adapters.messaging.base import MessagingConfigurationError
 from backend.app.domain.outreach import OutreachSession
 from backend.app.orchestrator import apply_demo_replies, ingest_demo_reply, start_outreach
 
@@ -25,8 +26,16 @@ class SentOutreach(BaseModel):
     delivery: dict
 
 
+class FailedOutreach(BaseModel):
+    listing_id: str
+    outreach: OutreachSession
+    error_code: str
+    message: str
+
+
 class OutreachStartResponse(BaseModel):
     sent: list[SentOutreach]
+    failed: list[FailedOutreach]
     blocked: list[str]
     no_consent: list[str]
     waiting: list[str]
@@ -42,7 +51,10 @@ class DemoRepliesApplyResponse(BaseModel):
 
 @router.post("/start", response_model=OutreachStartResponse)
 def start(request: OutreachRequest) -> OutreachStartResponse:
-    return start_outreach(request.listing_ids, request.session_id)
+    try:
+        return start_outreach(request.listing_ids, request.session_id)
+    except MessagingConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @router.post("/demo-replies/apply", response_model=DemoRepliesApplyResponse)

@@ -36,6 +36,30 @@ The root dev command starts both services:
 - Backend API: `http://127.0.0.1:8000`
 - Frontend: `http://127.0.0.1:3000`
 
+## Messaging Modes
+
+Local development uses the WhatsApp simulator by default and does not require
+external credentials:
+
+```bash
+export MESSAGING_MODE=simulator
+```
+
+To opt in to the real WhatsApp Cloud adapter, export all of the following before
+starting the backend:
+
+```bash
+export MESSAGING_MODE=whatsapp_cloud
+export WHATSAPP_ACCESS_TOKEN="your-token"
+export WHATSAPP_PHONE_NUMBER_ID="your-phone-number-id"
+export WHATSAPP_GRAPH_API_VERSION="vNN.N"
+```
+
+Use a Graph API version supported by the configured Meta app. Never commit the
+access token. Real sends remain subject to the same approved-contact and consent
+checks as simulator sends. A successful Cloud API response is recorded as
+`ACCEPTED`; webhook delivery updates are handled separately.
+
 ## Run Separately
 
 ```bash

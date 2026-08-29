@@ -179,7 +179,7 @@ export function PropertyWorkspace({
         ) : null}
         {outreachResult ? (
           <p className="outreachNotice" aria-live="polite">
-            {outreachResult.sent.length} sent - {outreachResult.waiting.length} waiting - {outreachResult.no_consent.length} no consent - {outreachResult.blocked.length} blocked
+            {outreachResult.sent.length} sent - {outreachResult.failed.length} failed - {outreachResult.waiting.length} waiting - {outreachResult.no_consent.length} no consent - {outreachResult.blocked.length} blocked
           </p>
         ) : null}
         {replyResult ? (
