@@ -53,12 +53,24 @@ export MESSAGING_MODE=whatsapp_cloud
 export WHATSAPP_ACCESS_TOKEN="your-token"
 export WHATSAPP_PHONE_NUMBER_ID="your-phone-number-id"
 export WHATSAPP_GRAPH_API_VERSION="vNN.N"
+export WHATSAPP_VERIFY_TOKEN="your-random-verification-token"
+export WHATSAPP_APP_SECRET="your-meta-app-secret"
 ```
 
 Use a Graph API version supported by the configured Meta app. Never commit the
 access token. Real sends remain subject to the same approved-contact and consent
 checks as simulator sends. A successful Cloud API response is recorded as
 `ACCEPTED`; webhook delivery updates are handled separately.
+
+The WhatsApp callback URL is `/webhooks/whatsapp`. Its `GET` endpoint implements
+Meta's verification challenge using `WHATSAPP_VERIFY_TOKEN`. Its `POST` endpoint
+requires a valid `X-Hub-Signature-256` generated from the unmodified request body
+and `WHATSAPP_APP_SECRET`. Invalid signatures are rejected before payload parsing.
+Inbound text replies are deduplicated persistently, routed through the saved
+outbound message context or an unambiguous approved contact, and then passed to
+the existing fact-extraction flow. Delivery webhooks update the saved outbound
+message status. HTTPS exposure and Meta dashboard registration are deployment
+steps and are not performed by this repository.
 
 ## Run Separately
 

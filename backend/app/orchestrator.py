@@ -26,6 +26,12 @@ from backend.app.persistence.database import store
 from backend.app.property.filter import filter_listings
 from backend.app.property.card_view import build_listing_cards
 from backend.app.property.ranker import rank_listings
+from backend.app.whatsapp.delivery_status import normalize_delivery_status
+from backend.app.whatsapp.parser import (
+    InboundWhatsAppMessage,
+    ParsedWhatsAppPayload,
+    WhatsAppDeliveryUpdate,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -273,6 +279,158 @@ def start_outreach(
     }
 
 
+def process_whatsapp_webhook(
+    payload: ParsedWhatsAppPayload,
+    expected_phone_number_id: str | None = None,
+) -> dict:
+    summary = {
+        "processed_messages": 0,
+        "duplicate_messages": 0,
+        "ignored_messages": payload.ignored_count,
+        "delivery_updates": 0,
+    }
+    for message in payload.messages:
+        if not store.claim_webhook_message(message.message_id):
+            summary["duplicate_messages"] += 1
+            continue
+        try:
+            if (
+                expected_phone_number_id
+                and message.phone_number_id != expected_phone_number_id
+            ):
+                store.complete_webhook_message(message.message_id, "IGNORED_PHONE_ID")
+                summary["ignored_messages"] += 1
+                continue
+            listing_id = _route_whatsapp_message(message)
+            if listing_id is None:
+                store.complete_webhook_message(message.message_id, "UNROUTABLE")
+                summary["ignored_messages"] += 1
+                logger.warning(
+                    "WhatsApp message could not be routed message_id=%s",
+                    message.message_id,
+                )
+                continue
+            result = ingest_inbound_reply(
+                listing_id,
+                message.message_id,
+                message.text,
+                received_at=message.received_at,
+                channel="WHATSAPP_CLOUD",
+                reply_to_message_id=message.reply_to_message_id,
+            )
+            store.complete_webhook_message(message.message_id, "PROCESSED")
+            if result["duplicate"]:
+                summary["duplicate_messages"] += 1
+            else:
+                summary["processed_messages"] += 1
+        except Exception:
+            store.release_webhook_message(message.message_id)
+            raise
+
+    for update in payload.delivery_updates:
+        if (
+            expected_phone_number_id
+            and update.phone_number_id != expected_phone_number_id
+        ):
+            summary["ignored_messages"] += 1
+            continue
+        if apply_whatsapp_delivery_update(update):
+            summary["delivery_updates"] += 1
+        else:
+            summary["ignored_messages"] += 1
+    return summary
+
+
+def apply_whatsapp_delivery_update(update: WhatsAppDeliveryUpdate) -> bool:
+    normalized_status = normalize_delivery_status(update.status)
+    if normalized_status == "UNKNOWN":
+        return False
+
+    for listing_id in store.messages:
+        messages = store.messages.get(listing_id, [])
+        for index, message in enumerate(messages):
+            if (
+                message.message_id != update.message_id
+                or message.direction != MessageDirection.OUTBOUND
+            ):
+                continue
+            messages[index] = message.model_copy(
+                update={
+                    "delivery_status": normalized_status,
+                    "delivery_updated_at": update.occurred_at,
+                }
+            )
+            store.messages[listing_id] = messages
+            if normalized_status == "FAILED":
+                outreach = store.outreach.get(listing_id)
+                if outreach is not None:
+                    outreach.status = OutreachStatus.FAILED
+                    store.outreach[listing_id] = outreach
+            event_bus.publish(
+                "MESSAGE_DELIVERY_UPDATED",
+                {
+                    "listing_id": listing_id,
+                    "message_id": update.message_id,
+                    "status": normalized_status,
+                    "error_codes": update.error_codes,
+                },
+            )
+            logger.info(
+                "WhatsApp delivery updated listing_id=%s message_id=%s status=%s",
+                listing_id,
+                update.message_id,
+                normalized_status,
+            )
+            return True
+    return False
+
+
+def _route_whatsapp_message(message: InboundWhatsAppMessage) -> str | None:
+    if message.reply_to_message_id:
+        contextual_matches = _listings_for_outbound_message(
+            message.reply_to_message_id
+        )
+        if len(contextual_matches) == 1:
+            return contextual_matches[0]
+        if len(contextual_matches) > 1:
+            return None
+
+    sender_phone = _phone_digits(message.from_phone)
+    contact_matches = [
+        contact.listing_id
+        for contact in store.contacts.values()
+        if _phone_digits(contact.phone) == sender_phone
+    ]
+    if len(contact_matches) == 1:
+        return contact_matches[0]
+    active_matches = [
+        listing_id
+        for listing_id in contact_matches
+        if (
+            (outreach := store.outreach.get(listing_id)) is not None
+            and outreach.status
+            in {OutreachStatus.WAITING_FOR_REPLY, OutreachStatus.FOLLOW_UP_REQUIRED}
+        )
+    ]
+    return active_matches[0] if len(active_matches) == 1 else None
+
+
+def _listings_for_outbound_message(message_id: str) -> list[str]:
+    return [
+        listing_id
+        for listing_id in store.messages
+        if any(
+            message.message_id == message_id
+            and message.direction == MessageDirection.OUTBOUND
+            for message in store.messages.get(listing_id, [])
+        )
+    ]
+
+
+def _phone_digits(value: str) -> str:
+    return "".join(character for character in value if character.isdigit())
+
+
 def apply_demo_replies(path: Path | None = None) -> dict:
     reply_path = path or settings.data_dir / settings.demo_replies
     with reply_path.open(encoding="utf-8") as file:
@@ -315,37 +473,61 @@ def ingest_demo_reply(
     text: str,
     verified_at: str | None = None,
 ) -> dict:
+    return ingest_inbound_reply(
+        listing_id,
+        message_id,
+        text,
+        received_at=verified_at,
+        channel="WHATSAPP_SIMULATOR",
+    )
+
+
+def ingest_inbound_reply(
+    listing_id: str,
+    message_id: str,
+    text: str,
+    received_at: str | None = None,
+    channel: str | None = None,
+    reply_to_message_id: str | None = None,
+) -> dict:
     listing = store.listings[listing_id]
-    received_at = verified_at or datetime.now(timezone.utc).isoformat()
+    timestamp = received_at or datetime.now(timezone.utc).isoformat()
+    messages = store.messages.get(listing_id, [])
+    if any(message.message_id == message_id for message in messages):
+        return {
+            "listing_id": listing_id,
+            "facts": [],
+            "follow_up_required": _sync_listing_reply_state(listing_id),
+            "duplicate": True,
+        }
     facts = extract_facts(
         listing_id,
         message_id,
         text,
         listing.monthly_rent,
-        received_at,
+        timestamp,
     )
-    messages = store.messages.setdefault(listing_id, [])
-    is_new_message = not any(message.message_id == message_id for message in messages)
-    if is_new_message:
-        messages.append(
-            ConversationMessage(
-                message_id=message_id,
-                sender=ConversationSender.CONTACT,
-                direction=MessageDirection.INBOUND,
-                body=text,
-                message_type="REPLY",
-                created_at=received_at,
-            )
+    messages.append(
+        ConversationMessage(
+            message_id=message_id,
+            sender=ConversationSender.CONTACT,
+            direction=MessageDirection.INBOUND,
+            body=text,
+            message_type="REPLY",
+            created_at=timestamp,
+            channel=channel,
+            reply_to_message_id=reply_to_message_id,
         )
-        store.messages[listing_id] = messages
-        event_bus.publish(
-            "MESSAGE_RECEIVED",
-            {
-                "listing_id": listing_id,
-                "message_id": message_id,
-                "status": "received",
-            },
-        )
+    )
+    store.messages[listing_id] = messages
+    event_bus.publish(
+        "MESSAGE_RECEIVED",
+        {
+            "listing_id": listing_id,
+            "message_id": message_id,
+            "status": "received",
+        },
+    )
     new_fact_ids = {fact.fact_id for fact in facts}
     existing_facts = [
         fact
@@ -353,29 +535,28 @@ def ingest_demo_reply(
         if fact.fact_id not in new_fact_ids
     ]
     store.facts[listing_id] = [*existing_facts, *facts]
-    if is_new_message:
-        for fact in facts:
-            fact_payload = {
-                "listing_id": listing_id,
-                "message_id": message_id,
-                "fact_id": fact.fact_id,
-                "field": fact.field.value,
-                "needs_follow_up": fact.needs_follow_up,
-            }
-            event_bus.publish("FACT_EXTRACTED", fact_payload)
-            if (
-                fact.field == LivingConditionField.ADDITIONAL_PHOTO_STATUS
-                and fact.normalized_value == "AVAILABLE"
-            ):
-                event_bus.publish("NEW_PHOTO_RECEIVED", fact_payload)
-            if (
-                fact.field == LivingConditionField.AVAILABILITY
-                and fact.normalized_value == "AVAILABLE_CONFIRMED"
-            ):
-                event_bus.publish("AVAILABILITY_CONFIRMED", fact_payload)
+    for fact in facts:
+        fact_payload = {
+            "listing_id": listing_id,
+            "message_id": message_id,
+            "fact_id": fact.fact_id,
+            "field": fact.field.value,
+            "needs_follow_up": fact.needs_follow_up,
+        }
+        event_bus.publish("FACT_EXTRACTED", fact_payload)
+        if (
+            fact.field == LivingConditionField.ADDITIONAL_PHOTO_STATUS
+            and fact.normalized_value == "AVAILABLE"
+        ):
+            event_bus.publish("NEW_PHOTO_RECEIVED", fact_payload)
+        if (
+            fact.field == LivingConditionField.AVAILABILITY
+            and fact.normalized_value == "AVAILABLE_CONFIRMED"
+        ):
+            event_bus.publish("AVAILABILITY_CONFIRMED", fact_payload)
     previously_required_review = listing.state == ListingState.USER_REVIEW
     follow_up_required = _sync_listing_reply_state(listing_id)
-    if is_new_message and follow_up_required and not previously_required_review:
+    if follow_up_required and not previously_required_review:
         review_payload = {
             "listing_id": listing_id,
             "message_id": message_id,
@@ -387,6 +568,7 @@ def ingest_demo_reply(
         "listing_id": listing_id,
         "facts": facts,
         "follow_up_required": follow_up_required,
+        "duplicate": False,
     }
 
 

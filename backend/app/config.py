@@ -12,6 +12,8 @@ class Settings(BaseModel):
     whatsapp_access_token: str | None = None
     whatsapp_phone_number_id: str | None = None
     whatsapp_graph_api_version: str | None = None
+    whatsapp_verify_token: str | None = None
+    whatsapp_app_secret: str | None = None
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
     mock_listings_path: Path = project_root / "backend" / "data" / "listings.json"
@@ -27,6 +29,8 @@ class Settings(BaseModel):
             whatsapp_access_token=os.getenv("WHATSAPP_ACCESS_TOKEN"),
             whatsapp_phone_number_id=os.getenv("WHATSAPP_PHONE_NUMBER_ID"),
             whatsapp_graph_api_version=os.getenv("WHATSAPP_GRAPH_API_VERSION"),
+            whatsapp_verify_token=os.getenv("WHATSAPP_VERIFY_TOKEN"),
+            whatsapp_app_secret=os.getenv("WHATSAPP_APP_SECRET"),
             gemini_api_key=os.getenv("GEMINI_API_KEY"),
             gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             mock_listings_path=(

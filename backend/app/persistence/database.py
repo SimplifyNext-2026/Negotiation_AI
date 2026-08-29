@@ -3,6 +3,7 @@ import os
 import sqlite3
 from collections.abc import Iterator, MutableMapping
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Generic, TypeVar
 
@@ -77,6 +78,7 @@ class SQLiteStore:
     TABLES = (
         "imports", "listings", "contacts", "consents", "facts", "outreach",
         "messages", "raw_rows", "validation_errors", "search_policies",
+        "webhook_receipts",
     )
 
     def __init__(self, database_path: str | Path | None = None) -> None:
@@ -189,6 +191,41 @@ class SQLiteStore:
         with self.connect() as connection:
             for table in self.TABLES:
                 connection.execute(f"DELETE FROM {table}")
+
+    def claim_webhook_message(self, message_id: str) -> bool:
+        """Atomically reserve an inbound provider ID for exactly-once processing."""
+        key = f"inbound:{message_id}"
+        payload = {
+            "message_id": message_id,
+            "status": "PROCESSING",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "INSERT OR IGNORE INTO webhook_receipts (key, payload) VALUES (?, ?)",
+                (key, _json(payload)),
+            )
+        return cursor.rowcount == 1
+
+    def complete_webhook_message(self, message_id: str, status: str) -> None:
+        key = f"inbound:{message_id}"
+        payload = {
+            "message_id": message_id,
+            "status": status,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with self.connect() as connection:
+            connection.execute(
+                "UPDATE webhook_receipts SET payload = ? WHERE key = ?",
+                (_json(payload), key),
+            )
+
+    def release_webhook_message(self, message_id: str) -> None:
+        with self.connect() as connection:
+            connection.execute(
+                "DELETE FROM webhook_receipts WHERE key = ?",
+                (f"inbound:{message_id}",),
+            )
 
 
 # EventBus intentionally remains process-local; only domain state is persisted.
