@@ -36,6 +36,15 @@ The root dev command starts both services:
 - Backend API: `http://127.0.0.1:8000`
 - Frontend: `http://127.0.0.1:3000`
 
+## Production Readiness
+
+Before using real listing data or enabling real WhatsApp traffic, complete the
+[production deployment readiness checklist](docs/production-readiness.md). It
+documents required environment variables, current CORS/logging/error/audit
+limitations, consent and retention assumptions, the explicit no-scraping
+boundary, and the real WhatsApp approval gate. The repository is a demo by
+default; unchecked checklist items are go-live blockers, not optional guidance.
+
 ## Messaging Modes
 
 Local development uses the WhatsApp simulator by default and does not require

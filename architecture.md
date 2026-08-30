@@ -56,6 +56,12 @@ The data model must separately track:
 - Permission to use listing data.
 - Permission to send messages to listing contacts.
 
+Real operation is additionally governed by
+[`docs/production-readiness.md`](docs/production-readiness.md). In particular,
+the current mutable SQLite state is not an append-only audit log, consent expiry
+is not time-enforced automatically, and retention/deletion procedures must be
+approved and implemented before go-live.
+
 ## User Experience
 
 ### Layout
@@ -558,7 +564,10 @@ CORE
        +-- LocalDemoImageAdapter
 ```
 
-The demo must use `CompanyListingCsvAdapter`. It must not log into PropertyGuru or scrape listing pages.
+The demo must use `CompanyListingCsvAdapter`. It must not log into PropertyGuru,
+scrape listing pages, infer permission from public URLs, or add a marketplace
+fetcher outside a separately approved property-source adapter review. Approved
+image loading does not authorize ingestion of the associated listing page.
 
 ## Backend Structure
 
