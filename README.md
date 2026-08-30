@@ -120,6 +120,20 @@ npm run test:ui
 npm --prefix frontend run build
 ```
 
+## Frontend Dependency Security Baseline
+
+Use Node.js 20.9 or newer. The reviewed frontend baseline is Next.js 15.5.24,
+React and React DOM 19.2.8, Sharp 0.35.4, and PostCSS 8.5.26. Next.js 15.5.24
+still pins an older PostCSS release, so the root package explicitly overrides
+that transitive dependency to the compatible patched version.
+
+The upgrade from Next.js 15.1.4 and React 19.0.0 required no application code
+or configuration changes. Next.js 16 was intentionally not adopted because it
+is a semver-major migration outside this security-maintenance issue. A clean
+install is expected to report zero findings from `npm audit`. The frontend
+typecheck generates Next.js route types before running TypeScript so it also
+works before the first development or production build.
+
 ## Useful API Calls
 
 Import seed listings:
