@@ -1,31 +1,83 @@
 from collections.abc import Callable, Iterable
 
 from backend.app.domain.listing import Listing, RankedSearchListing, SearchListing
+from backend.app.domain.living_condition import LivingConditionFact, LivingConditionField
 from backend.app.domain.policy import SoftPreferences, UserPolicy
 from backend.app.domain.search_policy import UserSearchPolicy
+from backend.app.property.policy_matching import (
+    evaluate_policy_match,
+    known_information_count,
+    resolved_living_boolean,
+)
 
 
-def rank_listings(listings: list[Listing], policy: UserSearchPolicy) -> list[Listing]:
+def rank_listings(
+    listings: list[Listing],
+    policy: UserSearchPolicy,
+    *,
+    raw_rows: dict[str, dict[str, str]] | None = None,
+    facts: dict[str, list[LivingConditionFact]] | None = None,
+) -> list[Listing]:
     ranked: list[Listing] = []
     for listing in listings:
-        score = 50
+        raw_row = (raw_rows or {}).get(listing.listing_id, {})
+        listing_facts = (facts or {}).get(listing.listing_id, [])
+        match = evaluate_policy_match(
+            listing,
+            policy,
+            raw_row=raw_row,
+            facts=listing_facts,
+        )
+        score = 40
         reasons: list[str] = []
-        if listing.mrt_minutes is not None and listing.mrt_minutes <= 10:
-            score += 15
-            reasons.append("Near MRT")
-        if listing.deposit.amount:
-            score += 10
-            reasons.append("Deposit visible")
-        if policy.rent.max_monthly:
+        if match.confirmed_fields:
+            score += min(15, len(match.confirmed_fields) * 3)
+            reasons.append(
+                f"{len(match.confirmed_fields)} requested conditions confirmed"
+            )
+        if match.verification_fields:
+            score -= min(15, len(match.verification_fields) * 5)
+            reasons.append(
+                "Needs verification: " + ", ".join(match.verification_fields)
+            )
+        if listing.mrt_minutes is not None:
+            score += max(0, 12 - listing.mrt_minutes)
+            if listing.mrt_minutes <= 10:
+                reasons.append(f"{listing.mrt_minutes} min to MRT")
+        if policy.rent.max_monthly is not None:
             distance_from_budget = policy.rent.max_monthly - listing.monthly_rent
             if distance_from_budget >= 0:
-                score += min(15, distance_from_budget // 20)
-                reasons.append("Within stated budget")
-        if listing.available_from:
-            score += 10
-            reasons.append("Availability date present")
-        ranked.append(listing.model_copy(update={"score": score, "ranking_reasons": reasons}))
-    return sorted(ranked, key=lambda item: item.score, reverse=True)
+                score += min(15, 2 + distance_from_budget // 50)
+                reasons.append(f"S${distance_from_budget:,} below maximum budget")
+
+        completeness = known_information_count(listing, raw_row, listing_facts)
+        score += completeness * 2
+        reasons.append(f"{completeness}/8 comparison fields known")
+
+        visitor_preference = policy.preferences.visitors_allowed
+        if visitor_preference is not None:
+            actual_visitors = resolved_living_boolean(
+                LivingConditionField.VISITORS_ALLOWED,
+                raw_row,
+                listing_facts,
+            )
+            if actual_visitors == visitor_preference:
+                score += 8
+                reasons.append("Visitor preference confirmed")
+            elif actual_visitors is None:
+                reasons.append("Visitor preference needs verification")
+
+        if listing.last_verified_at:
+            score += 3
+            reasons.append("Source has a verification timestamp")
+        score = max(0, min(100, score))
+        ranked.append(
+            listing.model_copy(update={"score": score, "ranking_reasons": reasons})
+        )
+    return sorted(
+        ranked,
+        key=lambda item: (-item.score, item.monthly_rent, item.listing_id),
+    )
 
 
 class SearchListingRanker:

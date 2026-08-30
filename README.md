@@ -181,21 +181,24 @@ curl -X POST http://127.0.0.1:8000/api/outreach/start ^
 - Reply extraction stub for cooking, visitors, utilities, laundry, fridge, bathroom, deposit, availability, and photo status.
 - 50 / 50 frontend workspace with chat, filters, property cards, detail view, living-condition table, and WhatsApp thread.
 
-## Gemini Parsing and Deterministic Mock Search
+## Natural-Language Parsing and Search
 
-The SimplifyNext requirement parser and explainable ranking pipeline are available
-as additive backend endpoints. They do not replace the approved-CSV, outreach,
-WhatsApp, or frontend flows described above.
+`POST /api/chat` uses Gemini structured output when `GEMINI_API_KEY` is configured
+and automatically falls back to the deterministic parser if it is unavailable.
+Every turn is validated as a `UserSearchPolicy` and merged into the session before
+the approved CSV is filtered and ranked. Known hard-constraint conflicts are
+excluded; missing living-condition facts remain as outreach candidates marked as
+needing verification.
 
-- `POST /api/requirements/parse` converts natural-language requirements into a
-  validated mock-search policy using Gemini structured output.
+- `POST /api/chat` powers the approved-CSV natural-language search used by the UI.
+- `POST /api/requirements/parse` exposes the legacy synthetic-search policy parser.
 - `POST /api/listings/search` filters and ranks the 25 synthetic records in
   `backend/data/listings.json`.
 
 Copy `.env.example` to `.env`, add a Gemini API key, and export the values before
-starting the backend. The deterministic search endpoint and all tests work without
-an API key. The parsed negotiation-authority fields are informational only; this
-application still does not execute price negotiation or binding acceptance.
+starting the backend to enable unrestricted natural-language extraction. Chat and
+all tests continue to work with the deterministic fallback when no key is present.
+The application does not execute price negotiation or binding acceptance.
 
 Example deterministic search:
 
@@ -214,9 +217,5 @@ curl -X POST http://127.0.0.1:8000/api/listings/search \
 
 ## Remaining Integration TODOs
 
-- Replace parser stubs with a production LLM extraction adapter.
-- Add persistent database repositories.
-- Add real WhatsApp Business API credentials and webhook signature validation.
-- Add image handling for approved image identifiers and local demo fallbacks.
-- Connect the frontend to live API state instead of static demo data.
-- Add full realtime event fanout through SSE or WebSocket.
+- Add image handling for approved image identifiers and inbound WhatsApp media.
+- Add authentication and production-grade multi-user event isolation.

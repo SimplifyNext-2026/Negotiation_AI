@@ -7,6 +7,8 @@ from backend.app.adapters.messaging.factory import build_messaging_adapter
 from backend.app.adapters.property.company_csv import CompanyListingCsvAdapter
 from backend.app.agents.reply_extractor import extract_facts
 from backend.app.agents.requirement_agent import (
+    RequirementAgent,
+    RequirementParsingError,
     parse_max_budget_followup,
     parse_requirement,
 )
@@ -26,6 +28,7 @@ from backend.app.persistence.database import store
 from backend.app.property.filter import filter_listings
 from backend.app.property.card_view import build_listing_cards
 from backend.app.property.ranker import rank_listings
+from backend.app.property.policy_matching import evaluate_policy_match
 from backend.app.whatsapp.delivery_status import normalize_delivery_status
 from backend.app.whatsapp.parser import (
     InboundWhatsAppMessage,
@@ -103,9 +106,14 @@ def reset_demo_state(
     }
 
 
-def handle_chat(session_id: str, message: str) -> dict:
+def handle_chat(
+    session_id: str,
+    message: str,
+    *,
+    requirement_agent: RequirementAgent | None = None,
+) -> dict:
     existing_policy = store.search_policies.get(session_id)
-    policy_update = parse_requirement(message)
+    policy_update = _parse_chat_requirement(message, requirement_agent)
 
     if (
         existing_policy is not None
@@ -139,9 +147,32 @@ def handle_chat(session_id: str, message: str) -> dict:
             "activity": ["Requirement parsed", "Maximum budget requested"],
         }
 
-    matches = filter_listings(list(store.listings.values()), policy)
-    ranked = rank_listings(matches, policy)
+    matches = filter_listings(
+        list(store.listings.values()),
+        policy,
+        raw_rows=store.raw_rows,
+        facts=store.facts,
+    )
+    ranked = rank_listings(
+        matches,
+        policy,
+        raw_rows=store.raw_rows,
+        facts=store.facts,
+    )
     selected = ranked[:5]
+    confirmed_count = 0
+    verification_count = 0
+    for listing in ranked:
+        match = evaluate_policy_match(
+            listing,
+            policy,
+            raw_row=store.raw_rows.get(listing.listing_id),
+            facts=store.facts.get(listing.listing_id),
+        )
+        if match.verification_fields:
+            verification_count += 1
+        else:
+            confirmed_count += 1
     for rank, listing in enumerate(selected, start=1):
         event_bus.publish(
             "LISTING_MATCHED",
@@ -155,7 +186,13 @@ def handle_chat(session_id: str, message: str) -> dict:
     return {
         "session_id": session_id,
         "policy": policy,
-        "reply": f"{len(ranked)} approved listings match the basic requirements. The top {min(5, len(ranked))} are ready for outreach.",
+        "reply": _search_reply(
+            policy,
+            total=len(ranked),
+            selected=len(selected),
+            confirmed=confirmed_count,
+            needs_verification=verification_count,
+        ),
         "listings": _listing_cards(selected),
         "activity": ["Approved CSV checked", f"{len(ranked)} listings matched", f"{min(5, len(ranked))} outreach candidates selected"],
     }
@@ -167,11 +204,132 @@ def list_session_listings(session_id: str | None = None) -> list[ListingCard]:
         policy = store.search_policies.get(session_id)
         if policy is None or policy.needs_max_budget:
             return []
-        listings = filter_listings(listings, policy)
+        listings = filter_listings(
+            listings,
+            policy,
+            raw_rows=store.raw_rows,
+            facts=store.facts,
+        )
     else:
         policy = UserSearchPolicy()
 
-    return _listing_cards(rank_listings(listings, policy))
+    return _listing_cards(
+        rank_listings(
+            listings,
+            policy,
+            raw_rows=store.raw_rows,
+            facts=store.facts,
+        )
+    )
+
+
+def _parse_chat_requirement(
+    message: str,
+    requirement_agent: RequirementAgent | None,
+) -> UserSearchPolicy:
+    deterministic = parse_requirement(message)
+    if requirement_agent is None:
+        return deterministic
+    try:
+        llm_policy = requirement_agent.parse_search(message)
+    except RequirementParsingError:
+        logger.warning("Natural-language parser failed; using deterministic fallback")
+        return deterministic
+    # The deterministic parser protects exact rent-direction semantics; the LLM
+    # fills in unrestricted locations and phrasing that the fallback does not know.
+    return merge_search_policies(llm_policy, deterministic)
+
+
+def _search_reply(
+    policy: UserSearchPolicy,
+    *,
+    total: int,
+    selected: int,
+    confirmed: int,
+    needs_verification: int,
+) -> str:
+    understood: list[str] = []
+    if policy.area.names:
+        understood.append("Area: " + ", ".join(policy.area.names))
+    if policy.area.mrt_names:
+        understood.append("MRT: " + ", ".join(policy.area.mrt_names))
+    if policy.area.max_mrt_minutes is not None:
+        understood.append(f"MRT walk: up to {policy.area.max_mrt_minutes} minutes")
+    if policy.rent.min_monthly is not None or policy.rent.max_monthly is not None:
+        minimum = (
+            f"S${policy.rent.min_monthly:,}"
+            if policy.rent.min_monthly is not None
+            else "no minimum"
+        )
+        maximum = (
+            f"S${policy.rent.max_monthly:,}"
+            if policy.rent.max_monthly is not None
+            else "no maximum"
+        )
+        understood.append(f"Monthly rent: {minimum}–{maximum}")
+    if policy.room_type is not None:
+        understood.append("Room type: " + policy.room_type.replace("_", " ").title())
+    if policy.move_in_date is not None:
+        understood.append("Move-in: " + policy.move_in_date)
+    if policy.lease_duration_months is not None:
+        understood.append(f"Lease: {policy.lease_duration_months} months")
+    constraints = policy.hard_constraints
+    if constraints.cooking_allowed is not None:
+        understood.append(
+            "Cooking: " + ("required" if constraints.cooking_allowed else "not allowed")
+        )
+    if constraints.furnished is not None:
+        understood.append(
+            "Furnishing: " + ("furnished required" if constraints.furnished else "unfurnished")
+        )
+    if constraints.min_bedrooms is not None:
+        understood.append(f"Bedrooms: at least {constraints.min_bedrooms}")
+    if constraints.min_bathrooms is not None:
+        understood.append(f"Bathrooms: at least {constraints.min_bathrooms}")
+    visitor_value = constraints.visitors_allowed
+    if visitor_value is not None:
+        understood.append(
+            "Visitors: " + ("required" if visitor_value else "not allowed")
+        )
+    elif policy.preferences.visitors_allowed is not None:
+        understood.append(
+            "Visitors: "
+            + ("preferred" if policy.preferences.visitors_allowed else "not preferred")
+        )
+
+    summary = "\n".join(f"- {item}" for item in understood)
+    if total:
+        result = (
+            f"{total} approved listings match the basic requirements. "
+            f"{confirmed} are confirmed against every requested hard condition; "
+            f"{needs_verification} still need one or more facts verified. "
+            f"Showing the top {selected} ranked from the actual results."
+        )
+    else:
+        result = (
+            "0 approved listings match the basic requirements. "
+            "Tell me which hard condition you would like to change."
+        )
+
+    optional_labels = {
+        "move_in_date": "move-in date",
+        "lease_duration": "lease duration",
+        "room_type": "room type",
+    }
+    optional_unknowns = [
+        optional_labels[item]
+        for item in policy.unknowns_to_ask
+        if item in optional_labels
+    ]
+    clarification = ""
+    if optional_unknowns:
+        clarification = (
+            "\n\nTo narrow the results further, what should I use for "
+            + ", ".join(optional_unknowns)
+            + "? You can also leave these open."
+        )
+    prefix = f"I understood:\n{summary}\n\n" if summary else ""
+    return prefix + result + clarification
 
 
 def _listing_cards(listings: list[Listing]) -> list[ListingCard]:

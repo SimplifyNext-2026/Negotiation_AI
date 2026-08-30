@@ -3,8 +3,9 @@ from typing import Any
 from pydantic import ValidationError
 
 from backend.app.adapters.llm.base import LLMProvider, LLMProviderError
-from backend.app.adapters.llm.prompts import SYSTEM_PROMPT
+from backend.app.adapters.llm.prompts import SEARCH_POLICY_PROMPT, SYSTEM_PROMPT
 from backend.app.domain.policy import UserPolicy
+from backend.app.domain.search_policy import UserSearchPolicy
 
 
 class GeminiLLMProvider(LLMProvider):
@@ -59,3 +60,32 @@ class GeminiLLMProvider(LLMProvider):
             raise LLMProviderError(f"Gemini returned an invalid policy: {exc}") from exc
         except Exception as exc:
             raise LLMProviderError(f"Gemini policy parsing failed: {exc}") from exc
+
+    def parse_search_policy(self, text: str) -> UserSearchPolicy:
+        try:
+            response = self._client.models.generate_content(
+                model=self._model,
+                contents=text,
+                config={
+                    "system_instruction": SEARCH_POLICY_PROMPT,
+                    "response_mime_type": "application/json",
+                    "response_schema": UserSearchPolicy,
+                },
+            )
+            parsed = getattr(response, "parsed", None)
+            if parsed is not None:
+                return UserSearchPolicy.model_validate(parsed)
+            response_text = getattr(response, "text", None)
+            if response_text:
+                return UserSearchPolicy.model_validate_json(response_text)
+            raise LLMProviderError("Gemini returned no parsed search policy")
+        except LLMProviderError:
+            raise
+        except (ValidationError, ValueError, TypeError) as exc:
+            raise LLMProviderError(
+                f"Gemini returned an invalid search policy: {exc}"
+            ) from exc
+        except Exception as exc:
+            raise LLMProviderError(
+                f"Gemini search-policy parsing failed: {exc}"
+            ) from exc

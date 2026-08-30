@@ -12,6 +12,7 @@ from backend.app.agents.requirement_agent import (
 from backend.app.api.dependencies import get_settings
 from backend.app.config import Settings
 from backend.app.domain.policy import HardConstraints, UserPolicy
+from backend.app.domain.search_policy import UserSearchPolicy
 
 
 class FakeModels:
@@ -47,6 +48,27 @@ def test_gemini_uses_structured_output() -> None:
     assert models.call is not None
     assert models.call["model"] == "gemini-test-model"
     assert models.call["config"]["response_schema"] is UserPolicy
+
+
+def test_gemini_uses_live_search_policy_schema_for_chat() -> None:
+    expected = UserSearchPolicy.model_validate(
+        {
+            "area": {"names": ["Clementi"], "max_mrt_minutes": 10},
+            "rent": {"max_monthly": 1400},
+            "room_type": "STUDIO",
+            "hard_constraints": {"cooking_allowed": True},
+        }
+    )
+    models = FakeModels(SimpleNamespace(parsed=expected, text=None))
+    provider = GeminiLLMProvider(
+        api_key="test-key",
+        model="gemini-test-model",
+        client=FakeGeminiClient(models),
+    )
+
+    assert provider.parse_search_policy("my natural language request") == expected
+    assert models.call is not None
+    assert models.call["config"]["response_schema"] is UserSearchPolicy
 
 
 def test_gemini_validates_json_fallback_and_wraps_failures() -> None:

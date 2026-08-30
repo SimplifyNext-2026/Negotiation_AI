@@ -116,3 +116,15 @@ def test_contradictory_range_produces_warning():
     assert policy.rent.max_monthly == 1200
     assert policy.warnings
     assert "rent_range" in policy.unknowns_to_ask
+
+
+def test_budget_mrt_and_required_visitors_are_understood():
+    policy = parse_requirement(
+        "My monthly budget is S$1,500. Visitors must be allowed and I need "
+        "a furnished room within 10 minutes of MRT."
+    )
+
+    assert policy.rent.max_monthly == 1500
+    assert policy.area.max_mrt_minutes == 10
+    assert policy.hard_constraints.visitors_allowed is True
+    assert policy.hard_constraints.furnished is True

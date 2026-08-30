@@ -95,6 +95,7 @@ export type ImportState =
 export type UserSearchPolicy = {
   area: {
     names: string[];
+    mrt_names: string[];
     max_mrt_minutes: number | null;
   };
   rent: {
@@ -104,6 +105,10 @@ export type UserSearchPolicy = {
   };
   hard_constraints: {
     cooking_allowed: boolean | null;
+    visitors_allowed: boolean | null;
+    furnished: boolean | null;
+    min_bedrooms: number | null;
+    min_bathrooms: number | null;
   };
   preferences: {
     visitors_allowed: boolean | null;
@@ -111,7 +116,11 @@ export type UserSearchPolicy = {
     deposit_amount_visible: boolean;
     additional_room_photos: boolean;
   };
+  room_type: "COMMON_ROOM" | "MASTER_ROOM" | "STUDIO" | null;
+  move_in_date: string | null;
+  lease_duration_months: number | null;
   unknowns_to_ask: string[];
+  warnings: string[];
   needs_max_budget: boolean;
 };
 

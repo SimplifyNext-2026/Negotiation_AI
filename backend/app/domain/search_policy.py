@@ -17,6 +17,10 @@ class RentPolicy(BaseModel):
 
 class HardConstraints(BaseModel):
     cooking_allowed: bool | None = None
+    visitors_allowed: bool | None = None
+    furnished: bool | None = None
+    min_bedrooms: int | None = Field(default=None, ge=0)
+    min_bathrooms: int | None = Field(default=None, ge=0)
 
 
 class Preferences(BaseModel):
@@ -74,6 +78,16 @@ def merge_search_policies(
         merged.hard_constraints.cooking_allowed = (
             update.hard_constraints.cooking_allowed
         )
+    if update.hard_constraints.visitors_allowed is not None:
+        merged.hard_constraints.visitors_allowed = (
+            update.hard_constraints.visitors_allowed
+        )
+    if update.hard_constraints.furnished is not None:
+        merged.hard_constraints.furnished = update.hard_constraints.furnished
+    if update.hard_constraints.min_bedrooms is not None:
+        merged.hard_constraints.min_bedrooms = update.hard_constraints.min_bedrooms
+    if update.hard_constraints.min_bathrooms is not None:
+        merged.hard_constraints.min_bathrooms = update.hard_constraints.min_bathrooms
     if update.preferences.visitors_allowed is not None:
         merged.preferences.visitors_allowed = update.preferences.visitors_allowed
 

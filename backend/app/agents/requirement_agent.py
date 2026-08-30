@@ -13,6 +13,27 @@ AREA_ALIASES = {
     "west coast": ["West Coast", "Clementi"],
     "jurong east": ["Jurong East"],
     "주롱 이스트": ["Jurong East"],
+    "ang mo kio": ["Ang Mo Kio"],
+    "beauty world": ["Beauty World"],
+    "bishan": ["Bishan"],
+    "bukit batok": ["Bukit Batok"],
+    "bukit timah": ["Bukit Timah"],
+    "buona vista": ["Buona Vista"],
+    "choa chu kang": ["Choa Chu Kang"],
+    "commonwealth": ["Commonwealth"],
+    "dover": ["Dover"],
+    "ghim moh": ["Ghim Moh"],
+    "harbourfront": ["Harbourfront"],
+    "holland village": ["Holland Village"],
+    "one north": ["One North"],
+    "outram": ["Outram"],
+    "pasir panjang": ["Pasir Panjang"],
+    "punggol": ["Punggol"],
+    "queenstown": ["Queenstown"],
+    "redhill": ["Redhill"],
+    "serangoon": ["Serangoon"],
+    "tiong bahru": ["Tiong Bahru"],
+    "toa payoh": ["Toa Payoh"],
 }
 MRT_ALIASES = {
     "clementi": "Clementi MRT", "클레멘티": "Clementi MRT",
@@ -35,15 +56,28 @@ def parse_requirement(message: str) -> UserSearchPolicy:
             break
 
     policy.rent.min_monthly, policy.rent.max_monthly = _extract_budget(text)
+    policy.area.max_mrt_minutes = _extract_mrt_minutes(text)
 
     if _contains_any(text, ["no cooking", "cooking not allowed", "요리 불가"]):
         policy.hard_constraints.cooking_allowed = False
     elif _contains_any(text, ["cooking", "cook", "요리 가능", "요리 가능한"]):
         policy.hard_constraints.cooking_allowed = True
     if _contains_any(text, ["no visitors", "visitors not allowed", "방문객 불가"]):
+        policy.hard_constraints.visitors_allowed = False
         policy.preferences.visitors_allowed = False
     elif _contains_any(text, ["visitor", "visitors", "방문객 가능", "방문객 가능한"]):
-        policy.preferences.visitors_allowed = True
+        if _visitor_is_required(text):
+            policy.hard_constraints.visitors_allowed = True
+        else:
+            policy.preferences.visitors_allowed = True
+
+    if _contains_any(text, ["unfurnished", "not furnished", "가구 없음"]):
+        policy.hard_constraints.furnished = False
+    elif _contains_any(text, ["furnished", "fully furnished", "가구 포함"]):
+        policy.hard_constraints.furnished = True
+
+    policy.hard_constraints.min_bedrooms = _extract_minimum_count(text, "bedroom")
+    policy.hard_constraints.min_bathrooms = _extract_minimum_count(text, "bathroom")
 
     policy.room_type = _extract_room_type(text)
     policy.move_in_date = _extract_move_in_date(text)
@@ -66,7 +100,54 @@ def _extract_budget(text: str) -> tuple[int | None, int | None]:
     maximum = _marked_amount(
         text, ["under", "below", "up to", "maximum", "max"], ["이하", "까지"]
     )
+    if maximum is None:
+        budget = re.search(
+            rf"(?:monthly\s+)?budget(?:\s+(?:is|of|around))?\s*{AMOUNT}|"
+            rf"{AMOUNT}\s*(?:monthly\s+)?budget",
+            text,
+        )
+        if budget:
+            maximum = _amount(next(group for group in budget.groups() if group))
     return minimum, maximum
+
+
+def _extract_mrt_minutes(text: str) -> int | None:
+    patterns = [
+        r"within\s+([0-9]+)\s*(?:minute|min)s?(?:\s+walk)?\s+(?:of|to|from)\s+(?:an?\s+|the\s+)?(?:mrt|station)",
+        r"(?:mrt|station)[^0-9]{0,24}([0-9]+)\s*(?:minute|min)s?",
+        r"([0-9]+)\s*(?:minute|min)s?(?:\s+walk)?\s+(?:to|from)\s+(?:an?\s+|the\s+)?(?:mrt|station)",
+        r"(?:mrt|역)(?:에서)?\s*([0-9]+)분\s*(?:이내|거리|도보)",
+        r"([0-9]+)분\s*(?:이내|거리|도보)[^\n]{0,10}(?:mrt|역)",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, text)
+        if match:
+            return _amount(match.group(1))
+    return None
+
+
+def _visitor_is_required(text: str) -> bool:
+    return bool(
+        re.search(
+            r"visitors?[^.!?]{0,24}(?:must|required|need|essential|have to)|"
+            r"(?:must|required|need|essential|have to)[^.!?]{0,24}visitors?|"
+            r"방문객[^.!?]{0,16}(?:필수|가능해야|반드시)",
+            text,
+        )
+    )
+
+
+def _extract_minimum_count(text: str, field: str) -> int | None:
+    plural = f"{field}s"
+    patterns = [
+        rf"(?:at least|min(?:imum)?(?: of)?)\s*([0-9]+)\s*{plural}?",
+        rf"([0-9]+)\+?\s*{plural}?",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, text)
+        if match:
+            return _amount(match.group(1))
+    return None
 
 
 def _marked_amount(text: str, before: list[str], after: list[str]) -> int | None:
@@ -146,7 +227,7 @@ class RequirementParsingError(RuntimeError):
 
 
 class RequirementAgent:
-    """Validated legacy LLM parser retained for the existing requirements API."""
+    """Validated LLM parser shared by mock search and approved-listing chat."""
 
     def __init__(self, provider: LLMProvider):
         self._provider = provider
@@ -159,3 +240,14 @@ class RequirementAgent:
             return UserPolicy.model_validate(policy)
         except (LLMProviderError, ValidationError, ValueError) as exc:
             raise RequirementParsingError(f"Could not parse requirements: {exc}") from exc
+
+    def parse_search(self, text: str) -> UserSearchPolicy:
+        if not text or not text.strip():
+            raise RequirementParsingError("Requirement message must not be empty")
+        try:
+            policy = self._provider.parse_search_policy(text.strip())
+            return finalize_search_policy(UserSearchPolicy.model_validate(policy))
+        except (LLMProviderError, ValidationError, ValueError) as exc:
+            raise RequirementParsingError(
+                f"Could not parse live search requirements: {exc}"
+            ) from exc

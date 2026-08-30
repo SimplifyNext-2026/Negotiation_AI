@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 
 from backend.app.domain.policy import UserPolicy
+from backend.app.domain.search_policy import UserSearchPolicy
 
 
 class LlmAdapter:
@@ -16,3 +17,7 @@ class LLMProvider(ABC):
     @abstractmethod
     def parse_user_policy(self, text: str) -> UserPolicy:
         """Convert natural language into a validated mock-search policy."""
+
+    def parse_search_policy(self, text: str) -> UserSearchPolicy:
+        """Convert one live-chat turn into a validated approved-listing policy."""
+        raise LLMProviderError("Live search-policy parsing is not supported")

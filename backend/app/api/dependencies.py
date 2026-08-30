@@ -28,6 +28,20 @@ def get_requirement_agent() -> RequirementAgent:
 
 
 @lru_cache
+def get_chat_requirement_agent() -> RequirementAgent | None:
+    """Return the natural-language parser when configured; chat has a safe fallback."""
+    current = get_settings()
+    if not current.gemini_api_key:
+        return None
+    return RequirementAgent(
+        GeminiLLMProvider(
+            api_key=current.gemini_api_key,
+            model=current.gemini_model,
+        )
+    )
+
+
+@lru_cache
 def get_search_service() -> PropertySearchService:
     current = get_settings()
     return PropertySearchService(MockPropertyAdapter(current.mock_listings_path))
