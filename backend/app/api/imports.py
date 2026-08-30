@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from backend.app.config import settings
 from backend.app.domain.validation import RowValidationError
-from backend.app.orchestrator import import_listings
+from backend.app.orchestrator import import_listings, reset_demo_state
 
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
@@ -30,6 +30,24 @@ class ImportSummary(BaseModel):
     consent_count: int = Field(ge=0)
     consents_attached: bool
     validation_errors: list[RowValidationError]
+
+
+class DemoResetRequest(BaseModel):
+    apply_demo_replies: bool = False
+
+
+class DemoRepliesSummary(BaseModel):
+    applied_count: int = Field(ge=0)
+    applied: list[str]
+    skipped: list[str]
+    updated_listings: list[str]
+    follow_up_required: list[str]
+
+
+class DemoResetResponse(BaseModel):
+    demo_only: Literal[True]
+    import_summary: ImportSummary
+    demo_replies: DemoRepliesSummary | None
 
 
 def _run_import(path: Path, permission_reference: str) -> ImportSummary:
@@ -71,3 +89,29 @@ def import_seed_listings() -> ImportSummary:
 
     path = settings.data_dir / settings.default_csv
     return _run_import(path, "company-approval-seed")
+
+
+@router.post("/demo-reset", response_model=DemoResetResponse)
+def reset_demo(request: DemoResetRequest) -> DemoResetResponse:
+    """Destructively restore the local demo database to its seed state."""
+
+    if settings.messaging_mode.casefold() != "simulator":
+        raise HTTPException(
+            status_code=403,
+            detail="Demo reset is only available in simulator mode",
+        )
+
+    try:
+        return DemoResetResponse.model_validate(
+            reset_demo_state(include_demo_replies=request.apply_demo_replies)
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Demo seed data was not found on the backend",
+        ) from exc
+    except OSError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Demo seed data could not be read",
+        ) from exc

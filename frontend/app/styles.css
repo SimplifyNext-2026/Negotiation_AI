@@ -67,6 +67,32 @@ a {
   font-size: 14px;
 }
 
+.topbarActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.demoResetButton {
+  white-space: nowrap;
+  border-color: #d38b23;
+  color: #854d0e;
+  background: #fff8e7;
+}
+
+.resetNotice {
+  max-width: 260px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.resetNotice.error {
+  color: #b42318;
+}
+
 .realtimeStatus {
   display: inline-flex;
   align-items: center;
@@ -709,6 +735,12 @@ button:focus-visible,
   .liveStatus {
     justify-content: flex-start;
     font-size: 12px;
+  }
+
+  .topbarActions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
 
   .chatScroll,

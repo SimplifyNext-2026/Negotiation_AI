@@ -38,6 +38,11 @@ logger = logging.getLogger(__name__)
 
 
 def import_listings(path: Path, permission_reference: str) -> dict:
+    with store.state_lock:
+        return _import_listings(path, permission_reference)
+
+
+def _import_listings(path: Path, permission_reference: str) -> dict:
     adapter = CompanyListingCsvAdapter()
     result = adapter.import_listings(path, permission_reference)
     store.import_record = result["import_record"]
@@ -70,6 +75,32 @@ def import_listings(path: Path, permission_reference: str) -> dict:
             },
         )
     return summary
+
+
+def reset_demo_state(
+    seed_path: Path | None = None,
+    *,
+    include_demo_replies: bool = False,
+    replies_path: Path | None = None,
+) -> dict:
+    """Restore persisted demo data without restarting the application."""
+
+    with store.state_lock:
+        store.reset()
+        import_summary = import_listings(
+            seed_path or settings.data_dir / settings.default_csv,
+            "company-approval-seed",
+        )
+        replies_summary = (
+            apply_demo_replies(replies_path)
+            if include_demo_replies
+            else None
+        )
+    return {
+        "demo_only": True,
+        "import_summary": import_summary,
+        "demo_replies": replies_summary,
+    }
 
 
 def handle_chat(session_id: str, message: str) -> dict:

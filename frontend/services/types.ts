@@ -166,6 +166,12 @@ export type DemoRepliesApplyResponse = {
   follow_up_required: string[];
 };
 
+export type DemoResetResponse = {
+  demo_only: true;
+  import_summary: ImportSummary;
+  demo_replies: DemoRepliesApplyResponse | null;
+};
+
 export type LivingConditionFact = {
   fact_id: string;
   listing_id: string;

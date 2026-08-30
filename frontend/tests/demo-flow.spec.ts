@@ -52,4 +52,51 @@ test.describe("seeded end-to-end demo path", () => {
     await expect(page.locator(".bubble.outbound")).toContainText("Could you please confirm");
     await expect(page.locator(".bubble.inbound")).toContainText("Cooking is okay");
   });
+
+  test("restores the running UI and backend to the clean seed state", async ({ page }) => {
+    await page.route("https://images.unsplash.com/**", (route) => route.abort());
+    await page.goto("/");
+
+    const resetButton = page.getByRole("button", { name: "Reset demo (demo only)" });
+    await resetButton.click();
+    await expect(page.locator(".resetNotice")).toContainText(
+      "Demo reset complete. 50 seed listings loaded."
+    );
+
+    const messageInput = page.getByRole("textbox", { name: "Message" });
+    const request = "Find rooms near Clementi under S$1,400";
+    await messageInput.fill(request);
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByLabel("Chat transcript")).toContainText(
+      "approved listings match the basic requirements"
+    );
+
+    await page.getByRole("button", { name: "Apply demo replies" }).click();
+    await expect(page.getByText("3 replies applied; 2 need follow-up; 0 skipped")).toBeVisible();
+    const completeFilter = page.getByRole("button", { name: "Information complete" });
+    await completeFilter.click();
+    await expect(page.getByRole("article", { name: /Clementi Common Room/ })).toContainText(
+      "Contact: Information complete"
+    );
+
+    await resetButton.click();
+
+    await expect(page.locator(".resetNotice")).toContainText(
+      "Demo reset complete. 50 seed listings loaded."
+    );
+    await expect(page.getByText("50 approved listings")).toBeVisible();
+    await expect(page.getByRole("button", { name: "All", pressed: true })).toBeVisible();
+    const transcript = page.getByLabel("Chat transcript");
+    await expect(transcript).toContainText(
+      "Tell me your preferred area, monthly budget, and living requirements."
+    );
+    await expect(transcript).not.toContainText(request);
+    await expect(page.getByText("3 replies applied; 2 need follow-up; 0 skipped")).toHaveCount(0);
+
+    const resetCard = page.getByRole("article", { name: /Clementi Common Room/ });
+    await expect(resetCard).toContainText("Contact: Validated");
+    await expect(
+      page.getByRole("progressbar", { name: "Facts confirmed for Clementi Common Room" })
+    ).toHaveAttribute("aria-valuenow", "1");
+  });
 });

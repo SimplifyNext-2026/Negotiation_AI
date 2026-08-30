@@ -2,6 +2,7 @@ import {
   ChatResponse,
   ConversationMessage,
   DemoRepliesApplyResponse,
+  DemoResetResponse,
   FollowUpResponse,
   ImportSummary,
   ListingCard,
@@ -18,6 +19,20 @@ export async function importSeedListings(): Promise<ImportSummary> {
 
   if (!response.ok) {
     throw new Error(await responseError(response, "Approved listing import failed"));
+  }
+
+  return response.json();
+}
+
+export async function resetDemo(): Promise<DemoResetResponse> {
+  const response = await fetch(`${API_BASE}/api/imports/demo-reset`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ apply_demo_replies: false })
+  });
+
+  if (!response.ok) {
+    throw new Error(await responseError(response, "Demo could not be reset"));
   }
 
   return response.json();

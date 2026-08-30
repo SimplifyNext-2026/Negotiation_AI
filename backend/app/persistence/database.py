@@ -5,6 +5,7 @@ from collections.abc import Iterator, MutableMapping
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import RLock
 from typing import Any, Callable, Generic, TypeVar
 
 from pydantic import BaseModel
@@ -84,23 +85,25 @@ class SQLiteStore:
     def __init__(self, database_path: str | Path | None = None) -> None:
         default = Path(__file__).resolve().parents[3] / "data" / "negotiation_ai.sqlite3"
         self.database_path = Path(database_path or os.getenv("DATABASE_PATH", default)).resolve()
+        self.state_lock = RLock()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self.initialize()
         self._bind_mappings()
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(self.database_path, timeout=30)
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute("PRAGMA busy_timeout = 30000")
-        try:
-            yield connection
-            connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
+        with self.state_lock:
+            connection = sqlite3.connect(self.database_path, timeout=30)
+            connection.execute("PRAGMA foreign_keys = ON")
+            connection.execute("PRAGMA busy_timeout = 30000")
+            try:
+                yield connection
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+            finally:
+                connection.close()
 
     def initialize(self) -> None:
         with self.connect() as connection:

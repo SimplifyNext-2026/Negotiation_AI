@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChatPanel } from "../components/chat/ChatPanel";
 import { PropertyWorkspace } from "../components/properties/PropertyWorkspace";
-import { fetchListingCard, fetchListingCards, importSeedListings } from "../services/api";
+import { fetchListingCard, fetchListingCards, importSeedListings, resetDemo } from "../services/api";
 import type { ListingFilter } from "../services/displayText";
 import { DomainEventType, openEventStream, RealtimeConnectionState } from "../services/events";
 import {
@@ -26,6 +26,10 @@ export default function Page() {
   const [realtimeState, setRealtimeState] = useState<RealtimeConnectionState>("connecting");
   const [factVersions, setFactVersions] = useState<Record<string, number>>({});
   const [conversationVersions, setConversationVersions] = useState<Record<string, number>>({});
+  const [demoGeneration, setDemoGeneration] = useState(0);
+  const [isResettingDemo, setIsResettingDemo] = useState(false);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [resetError, setResetError] = useState<string | null>(null);
   const requestId = useRef(0);
   const listingSessionIdRef = useRef<string | null>(null);
   const refreshTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -134,6 +138,47 @@ export default function Page() {
     setConversationVersions((current) => incrementVersions(current, result.updated_listings));
   }, []);
 
+  const handleDemoReset = useCallback(async () => {
+    if (isResettingDemo) return;
+
+    const currentRequest = ++requestId.current;
+    for (const timer of refreshTimers.current.values()) clearTimeout(timer);
+    refreshTimers.current.clear();
+    pendingRefreshes.current.clear();
+    listingSessionIdRef.current = null;
+    setIsResettingDemo(true);
+    setResetNotice(null);
+    setResetError(null);
+    setImportState({ status: "loading" });
+    setListingState({ status: "loading" });
+
+    try {
+      const result = await resetDemo();
+      const listings = await fetchListingCards();
+      if (currentRequest !== requestId.current) return;
+
+      setImportState({ status: "ready", summary: result.import_summary });
+      setListingState({ status: "ready", listings });
+      setActiveFilter("All");
+      setSelectedListingId(listings[0]?.listing_id ?? null);
+      setListingSessionId(null);
+      setFollowUpListingIds([]);
+      setFactVersions({});
+      setConversationVersions({});
+      setEmptyMessage("No approved listings are available.");
+      setDemoGeneration((current) => current + 1);
+      setResetNotice(`Demo reset complete. ${result.import_summary.listing_count} seed listings loaded.`);
+    } catch (error: unknown) {
+      if (currentRequest !== requestId.current) return;
+      const message = error instanceof Error ? error.message : "Demo could not be reset";
+      setImportState({ status: "error", message });
+      setListingState({ status: "error", message });
+      setResetError(message);
+    } finally {
+      if (currentRequest === requestId.current) setIsResettingDemo(false);
+    }
+  }, [isResettingDemo]);
+
   const scheduleListingRefresh = useCallback((listingId: string, eventType: DomainEventType) => {
     const pending = pendingRefreshes.current.get(listingId) ?? { facts: false, conversation: false };
     pending.facts ||= ["MESSAGE_RECEIVED", "FACT_EXTRACTED", "FOLLOW_UP_REQUIRED", "NEW_PHOTO_RECEIVED", "AVAILABILITY_CONFIRMED", "USER_REVIEW_REQUIRED"].includes(eventType);
@@ -183,19 +228,32 @@ export default function Page() {
           <h1>Rental Finder</h1>
           <p>Approved listings workspace</p>
         </div>
-        <div className="liveStatus">
-          <span className={`realtimeStatus ${realtimeState}`}>
-            {realtimeState === "connected" ? "Live" : realtimeState === "connecting" ? "Reconnecting" : "Offline"}
-          </span>
-          {importState.status === "loading" ? "Loading approved listings..." : null}
-          {importState.status === "error" ? "Approved listing import failed" : null}
-          {importState.status === "ready"
-            ? `${importState.summary.listing_count} approved listings`
-            : null}
+        <div className="topbarActions">
+          <div className="liveStatus">
+            <span className={`realtimeStatus ${realtimeState}`}>
+              {realtimeState === "connected" ? "Live" : realtimeState === "connecting" ? "Reconnecting" : "Offline"}
+            </span>
+            {importState.status === "loading" ? "Loading approved listings..." : null}
+            {importState.status === "error" ? "Approved listing import failed" : null}
+            {importState.status === "ready"
+              ? `${importState.summary.listing_count} approved listings`
+              : null}
+          </div>
+          <button
+            className="demoResetButton"
+            type="button"
+            onClick={() => void handleDemoReset()}
+            disabled={isResettingDemo || importState.status !== "ready" || listingState.status !== "ready"}
+          >
+            {isResettingDemo ? "Resetting demo..." : "Reset demo (demo only)"}
+          </button>
+          {resetNotice ? <span className="resetNotice" role="status">{resetNotice}</span> : null}
+          {resetError ? <span className="resetNotice error" role="alert">{resetError}</span> : null}
         </div>
       </header>
       <section className="split">
         <ChatPanel
+          key={`chat-${demoGeneration}`}
           importState={importState}
           onSearchResults={handleSearchResults}
           sessionId={DEMO_SESSION_ID}
@@ -203,6 +261,7 @@ export default function Page() {
           onFollowUpCreated={refreshCurrentListings}
         />
         <PropertyWorkspace
+          key={`workspace-${demoGeneration}`}
           loadState={listingState}
           listings={filteredListings}
           allListings={allListings}
