@@ -14,7 +14,18 @@ def filter_listings(listings: list[Listing], policy: UserSearchPolicy) -> list[L
             continue
         if policy.area.names and not _matches_area(listing, policy.area.names):
             continue
-        updated = listing.model_copy(update={"state": ListingState.MATCHED})
+        state = (
+            ListingState.MATCHED
+            if listing.state
+            in {
+                ListingState.IMPORTED,
+                ListingState.VALIDATED,
+                ListingState.MATCHED,
+                ListingState.OUTREACH_READY,
+            }
+            else listing.state
+        )
+        updated = listing.model_copy(update={"state": state})
         matches.append(updated)
     return matches
 

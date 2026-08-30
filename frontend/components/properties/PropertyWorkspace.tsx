@@ -38,7 +38,7 @@ export function PropertyWorkspace({
   onRetry: () => void;
   sessionId: string;
   onListingsRefresh: () => Promise<void>;
-  onDemoRepliesApplied: (listingIds: string[]) => void;
+  onDemoRepliesApplied: (result: DemoRepliesApplyResponse) => void;
   factVersions: Record<string, number>;
   conversationVersions: Record<string, number>;
 }) {
@@ -85,7 +85,8 @@ export function PropertyWorkspace({
     try {
       const result = await applyDemoReplies();
       setReplyResult(result);
-      onDemoRepliesApplied(result.follow_up_required);
+      onDemoRepliesApplied(result);
+      await onListingsRefresh();
     } catch (error: unknown) {
       const message = error instanceof Error
         ? error.message

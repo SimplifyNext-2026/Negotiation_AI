@@ -79,6 +79,47 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
+## End-to-End Demo Test Path
+
+The deterministic demo test proves the core story across the FastAPI API and
+the user-visible Next.js interface:
+
+1. Import the 50 company-approved seed listings.
+2. Ask for rooms with a minimum rent but no maximum budget.
+3. Supply the requested maximum budget and filter the matched listings.
+4. Start consent-gated outreach through the local messaging simulator.
+5. Apply the seeded simulator replies.
+6. Verify extracted facts, conversation history, progress, and final card state.
+
+Install the Chromium test runtime once, then run both focused tests:
+
+```bash
+npx playwright install chromium
+npm run test:demo
+```
+
+The frontend test starts both services automatically and gives the backend a
+disposable SQLite database under `frontend/test-results`. It never uses the
+normal demo database or real WhatsApp credentials.
+
+The focused commands can also run independently:
+
+```bash
+npm run test:demo:backend
+npm run test:demo:frontend
+```
+
+For CI, install system dependencies with Playwright and run the complete test
+and build set:
+
+```bash
+npx playwright install --with-deps chromium
+npm test
+npm run test:frontend
+npm run test:ui
+npm --prefix frontend run build
+```
+
 ## Useful API Calls
 
 Import seed listings:

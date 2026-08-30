@@ -16,14 +16,11 @@ test.describe("desktop layout and accessible controls", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test("keeps an exact 50/50 split without horizontal overflow", async ({ page }) => {
-    const chatBox = await page.locator(".chatPanel").boundingBox();
-    const workspaceBox = await page.locator(".workspace").boundingBox();
+    const { chatBox, workspaceBox } = await panelBoxes(page);
 
-    expect(chatBox).not.toBeNull();
-    expect(workspaceBox).not.toBeNull();
-    expect(Math.abs(chatBox!.width - workspaceBox!.width)).toBeLessThanOrEqual(1);
-    expect(Math.abs(chatBox!.y - workspaceBox!.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(chatBox!.x + chatBox!.width - workspaceBox!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(chatBox.width - workspaceBox.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(chatBox.y - workspaceBox.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(chatBox.x + chatBox.width - workspaceBox.x)).toBeLessThanOrEqual(1);
     await expectNoDocumentOverflow(page);
   });
 
@@ -81,15 +78,12 @@ test.describe("mobile layout", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test("stacks panels and keeps controls within the viewport", async ({ page }) => {
-    const chatBox = await page.locator(".chatPanel").boundingBox();
-    const workspaceBox = await page.locator(".workspace").boundingBox();
+    const { chatBox, workspaceBox } = await panelBoxes(page);
 
-    expect(chatBox).not.toBeNull();
-    expect(workspaceBox).not.toBeNull();
-    expect(Math.abs(chatBox!.x - workspaceBox!.x)).toBeLessThanOrEqual(1);
-    expect(workspaceBox!.y).toBeGreaterThanOrEqual(chatBox!.y + chatBox!.height - 1);
-    expect(chatBox!.width).toBeLessThanOrEqual(390);
-    expect(workspaceBox!.width).toBeLessThanOrEqual(390);
+    expect(Math.abs(chatBox.x - workspaceBox.x)).toBeLessThanOrEqual(1);
+    expect(workspaceBox.y).toBeGreaterThanOrEqual(chatBox.y + chatBox.height - 1);
+    expect(chatBox.width).toBeLessThanOrEqual(390);
+    expect(workspaceBox.width).toBeLessThanOrEqual(390);
     await expectNoDocumentOverflow(page);
 
     const controls = page.locator(".outreachControls button");
@@ -108,6 +102,31 @@ async function expectNoDocumentOverflow(page: Page) {
     scrollWidth: document.documentElement.scrollWidth
   }));
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
+}
+
+async function panelBoxes(page: Page) {
+  return page.evaluate(() => {
+    const chat = document.querySelector(".chatPanel");
+    const workspace = document.querySelector(".workspace");
+    if (!chat || !workspace) throw new Error("Demo panels were not rendered");
+
+    const chatRect = chat.getBoundingClientRect();
+    const workspaceRect = workspace.getBoundingClientRect();
+    return {
+      chatBox: {
+        x: chatRect.x,
+        y: chatRect.y,
+        width: chatRect.width,
+        height: chatRect.height
+      },
+      workspaceBox: {
+        x: workspaceRect.x,
+        y: workspaceRect.y,
+        width: workspaceRect.width,
+        height: workspaceRect.height
+      }
+    };
+  });
 }
 
 async function mockBackend(page: Page) {

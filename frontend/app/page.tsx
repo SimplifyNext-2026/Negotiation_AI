@@ -6,7 +6,12 @@ import { PropertyWorkspace } from "../components/properties/PropertyWorkspace";
 import { fetchListingCard, fetchListingCards, importSeedListings } from "../services/api";
 import type { ListingFilter } from "../services/displayText";
 import { DomainEventType, openEventStream, RealtimeConnectionState } from "../services/events";
-import { ChatResponse, ImportState, ListingLoadState } from "../services/types";
+import {
+  ChatResponse,
+  DemoRepliesApplyResponse,
+  ImportState,
+  ListingLoadState
+} from "../services/types";
 
 const DEMO_SESSION_ID = "SESSION_001";
 
@@ -22,6 +27,7 @@ export default function Page() {
   const [factVersions, setFactVersions] = useState<Record<string, number>>({});
   const [conversationVersions, setConversationVersions] = useState<Record<string, number>>({});
   const requestId = useRef(0);
+  const listingSessionIdRef = useRef<string | null>(null);
   const refreshTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pendingRefreshes = useRef(new Map<string, { facts: boolean; conversation: boolean }>());
 
@@ -30,6 +36,7 @@ export default function Page() {
     setImportState({ status: "loading" });
     setListingState({ status: "loading" });
     setActiveFilter("All");
+    listingSessionIdRef.current = null;
 
     try {
       const summary = await importSeedListings();
@@ -75,6 +82,7 @@ export default function Page() {
 
   const handleSearchResults = useCallback((response: ChatResponse) => {
     requestId.current += 1;
+    listingSessionIdRef.current = response.session_id;
     setListingState({ status: "ready", listings: response.listings });
     setActiveFilter("All");
     setSelectedListingId(response.listings[0]?.listing_id ?? null);
@@ -97,14 +105,16 @@ export default function Page() {
   }, [listingSessionId]);
 
   const refreshRealtimeListings = useCallback(async () => {
-    const listings = await fetchListingCards(listingSessionId ?? undefined);
+    const currentRequest = requestId.current;
+    const listings = await fetchListingCards(listingSessionIdRef.current ?? undefined);
+    if (currentRequest !== requestId.current) return;
     setListingState({ status: "ready", listings });
     setSelectedListingId((current) => (
       current && listings.some((listing) => listing.listing_id === current)
         ? current
         : listings[0]?.listing_id ?? null
     ));
-  }, [listingSessionId]);
+  }, []);
 
   const refreshListingCard = useCallback(async (listingId: string) => {
     const listing = await fetchListingCard(listingId);
@@ -116,6 +126,12 @@ export default function Page() {
       listings[index] = { ...listing, rank: current.listings[index].rank };
       return { status: "ready", listings };
     });
+  }, []);
+
+  const handleDemoRepliesApplied = useCallback((result: DemoRepliesApplyResponse) => {
+    setFollowUpListingIds(result.follow_up_required);
+    setFactVersions((current) => incrementVersions(current, result.updated_listings));
+    setConversationVersions((current) => incrementVersions(current, result.updated_listings));
   }, []);
 
   const scheduleListingRefresh = useCallback((listingId: string, eventType: DomainEventType) => {
@@ -144,7 +160,7 @@ export default function Page() {
     const stream = openEventStream({
       onConnectionChange: setRealtimeState,
       onEvent: ({ type, payload }) => {
-        if (payload.listing_id) {
+        if (payload.listing_id && type !== "LISTING_MATCHED") {
           scheduleListingRefresh(payload.listing_id, type);
         } else if (type === "LISTINGS_IMPORTED") {
           void refreshRealtimeListings().catch(() => undefined);
@@ -198,11 +214,19 @@ export default function Page() {
           onRetry={loadApprovedListings}
           sessionId={listingSessionId ?? DEMO_SESSION_ID}
           onListingsRefresh={refreshCurrentListings}
-          onDemoRepliesApplied={setFollowUpListingIds}
+          onDemoRepliesApplied={handleDemoRepliesApplied}
           factVersions={factVersions}
           conversationVersions={conversationVersions}
         />
       </section>
     </main>
   );
+}
+
+function incrementVersions(current: Record<string, number>, listingIds: string[]) {
+  const updated = { ...current };
+  for (const listingId of listingIds) {
+    updated[listingId] = (updated[listingId] ?? 0) + 1;
+  }
+  return updated;
 }

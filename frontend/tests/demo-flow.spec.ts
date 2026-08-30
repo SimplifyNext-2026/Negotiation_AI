@@ -1,0 +1,55 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("seeded end-to-end demo path", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("moves from import and budget follow-up to confirmed facts and card state", async ({ page }) => {
+    await page.route("https://images.unsplash.com/**", (route) => route.abort());
+    await page.goto("/");
+
+    await expect(page.getByText("50 approved listings")).toBeVisible();
+    const messageInput = page.getByRole("textbox", { name: "Message" });
+
+    await messageInput.fill("Find rooms near Clementi above S$1,000");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByLabel("Chat transcript")).toContainText(
+      "The maximum monthly rent is missing. What is your upper budget?"
+    );
+
+    await messageInput.fill("S$1,400");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByLabel("Chat transcript")).toContainText("approved listings match the basic requirements");
+
+    const matchesFilter = page.getByRole("button", { name: "Matches" });
+    await expect(matchesFilter).toBeVisible();
+    await matchesFilter.click();
+    await expect(matchesFilter).toHaveAttribute("aria-pressed", "true");
+
+    const listingCard = page.getByRole("article", { name: /Clementi Common Room/ });
+    await expect(listingCard).toBeVisible();
+    await page.getByRole("button", { name: "View details for Clementi Common Room" }).click();
+
+    await page.getByRole("button", { name: "Contact selected" }).click();
+    await expect(page.getByText(/1 sent; 0 failed; 1 waiting/)).toBeVisible();
+    await expect(listingCard).toContainText("Contact: Waiting for reply");
+
+    await page.getByRole("button", { name: "Apply demo replies" }).click();
+    await expect(page.getByText("3 replies applied; 2 need follow-up; 0 skipped")).toBeVisible();
+    const completeFilter = page.getByRole("button", { name: "Information complete" });
+    await completeFilter.click();
+    await expect(completeFilter).toHaveAttribute("aria-pressed", "true");
+    await expect(listingCard).toContainText("Contact: Information complete");
+
+    const progress = page.getByRole("progressbar", { name: "Facts confirmed for Clementi Common Room" });
+    await expect(progress).toHaveAttribute("aria-valuenow", "8");
+    await expect(progress).toHaveAttribute("aria-valuemax", "8");
+
+    const cookingRow = page.locator(".table tbody tr").filter({ hasText: "Cooking" });
+    await expect(cookingRow).toContainText("Yes");
+    await expect(cookingRow).toContainText("Confirmed");
+
+    await page.getByRole("tab", { name: "WhatsApp" }).click();
+    await expect(page.locator(".bubble.outbound")).toContainText("Could you please confirm");
+    await expect(page.locator(".bubble.inbound")).toContainText("Cooking is okay");
+  });
+});
