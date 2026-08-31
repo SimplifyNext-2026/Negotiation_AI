@@ -17,6 +17,8 @@ SEARCH_POLICY_PROMPT = """You extract one user message into a UserSearchPolicy f
 
 Rules:
 - Return only requirements explicitly stated in this message. Do not invent values.
+- If the message is only a greeting, thanks, or general conversation, return a completely empty policy using schema defaults.
+- Example: "Hi" contains no area, rent, room type, cooking rule, or visitor preference.
 - min_monthly means a lower bound ("above", "at least", "from", "or more").
 - max_monthly means an upper bound ("under", "up to", "budget", "or less").
 - Expand a named area only when appropriate; keep the user's canonical place name in area.names.

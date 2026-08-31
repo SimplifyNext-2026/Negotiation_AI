@@ -36,8 +36,9 @@ real values to `.env` files, images, logs, or build artifacts.
 | `WHATSAPP_GRAPH_API_VERSION` | `MESSAGING_MODE=whatsapp_cloud` | Supported Meta Graph API version in `vNN.N` form. |
 | `WHATSAPP_VERIFY_TOKEN` | WhatsApp webhook registration | High-entropy token compared during the webhook verification challenge. |
 | `WHATSAPP_APP_SECRET` | WhatsApp inbound webhooks | Verifies `X-Hub-Signature-256` over the unmodified request body. |
-| `GEMINI_API_KEY` | Gemini-backed `/api/requirements/parse` | Provider credential. The deterministic approved-CSV demo flow does not require it. |
-| `GEMINI_MODEL` | Optional Gemini override | Model identifier; defaults to `gemini-3.5-flash-lite`. Validate availability in the target account and region. |
+| `ANTHROPIC_API_KEY` | Claude-backed requirement parsing | Anthropic provider credential. The deterministic approved-CSV fallback does not require it. |
+| `ANTHROPIC_MODEL` | Optional Claude override | Model identifier; defaults to `claude-sonnet-5`. Validate availability in the target account and region. |
+| `ANTHROPIC_MAX_TOKENS` | Optional Claude output limit | Maximum structured-output tokens; defaults to `4096`. |
 | `LISTINGS_PATH` | Optional deterministic mock-search override | Path to the packaged mock JSON dataset used by `/api/listings/search`; it does not change the approved CSV used by outreach. |
 
 The approved outreach CSV is currently loaded from

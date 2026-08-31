@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import app
 from backend.app.persistence.database import store
+from backend.app.domain.search_policy import UserSearchPolicy
 
 
 client = TestClient(app)
@@ -38,6 +39,48 @@ def test_chat_returns_missing_budget_prompt_and_typed_contract() -> None:
         "Requirement parsed",
         "Maximum budget requested",
     ]
+
+
+def test_greeting_starts_a_conversation_without_searching() -> None:
+    response = client.post(
+        "/api/chat",
+        json={"session_id": "SESSION_GREETING", "message": "Hi"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["reply"] == (
+        "Hi! Tell me your preferred area, monthly budget, and any living requirements."
+    )
+    assert body["listings"] == []
+    assert body["activity"] == [
+        "Greeting received",
+        "Ready for rental requirements",
+    ]
+    assert "SESSION_GREETING" not in store.search_policies
+
+
+def test_greeting_does_not_replace_or_reparse_an_existing_policy() -> None:
+    existing = UserSearchPolicy.model_validate(
+        {
+            "rent": {"max_monthly": 3000},
+            "room_type": "STUDIO",
+            "hard_constraints": {"cooking_allowed": True},
+            "preferences": {"visitors_allowed": True},
+        }
+    )
+    store.search_policies["SESSION_EXISTING_GREETING"] = existing
+
+    response = client.post(
+        "/api/chat",
+        json={"session_id": "SESSION_EXISTING_GREETING", "message": "Hello!"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["reply"].startswith("Hi! Your current rental search is still active.")
+    assert body["policy"] == existing.model_dump(mode="json")
+    assert store.search_policies["SESSION_EXISTING_GREETING"] == existing
 
 
 def test_chat_does_not_filter_without_a_maximum_budget() -> None:

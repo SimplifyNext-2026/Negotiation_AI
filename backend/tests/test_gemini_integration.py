@@ -9,8 +9,6 @@ from backend.app.agents.requirement_agent import (
     RequirementAgent,
     RequirementParsingError,
 )
-from backend.app.api.dependencies import get_settings
-from backend.app.config import Settings
 from backend.app.domain.policy import HardConstraints, UserPolicy
 from backend.app.domain.search_policy import UserSearchPolicy
 
@@ -114,11 +112,3 @@ def test_requirement_agent_validates_input_and_provider_errors() -> None:
         RequirementAgent(FakeProvider()).parse("  ")
     with pytest.raises(RequirementParsingError, match="provider unavailable"):
         RequirementAgent(FailingProvider()).parse("Find a home")
-
-
-def test_gemini_settings_can_be_configured(monkeypatch: object) -> None:
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)  # type: ignore[attr-defined]
-    assert Settings.from_env().gemini_model == "gemini-3.5-flash-lite"
-    monkeypatch.setenv("GEMINI_MODEL", "gemini-custom")  # type: ignore[attr-defined]
-    assert Settings.from_env().gemini_model == "gemini-custom"
-    get_settings.cache_clear()

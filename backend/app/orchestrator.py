@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from backend.app.adapters.messaging.base import MessagingAdapter, MessagingSendError
@@ -113,6 +114,28 @@ def handle_chat(
     requirement_agent: RequirementAgent | None = None,
 ) -> dict:
     existing_policy = store.search_policies.get(session_id)
+
+    if _is_greeting_only(message):
+        current_policy = existing_policy or UserSearchPolicy()
+        current_listings = (
+            list_session_listings(session_id)[:5]
+            if existing_policy is not None and not existing_policy.needs_max_budget
+            else []
+        )
+        reply = (
+            "Hi! Your current rental search is still active. Tell me what you would "
+            "like to change or ask about."
+            if existing_policy is not None
+            else "Hi! Tell me your preferred area, monthly budget, and any living requirements."
+        )
+        return {
+            "session_id": session_id,
+            "policy": current_policy,
+            "reply": reply,
+            "listings": current_listings,
+            "activity": ["Greeting received", "Ready for rental requirements"],
+        }
+
     policy_update = _parse_chat_requirement(message, requirement_agent)
 
     if (
@@ -195,6 +218,20 @@ def handle_chat(
         ),
         "listings": _listing_cards(selected),
         "activity": ["Approved CSV checked", f"{len(ranked)} listings matched", f"{min(5, len(ranked))} outreach candidates selected"],
+    }
+
+
+def _is_greeting_only(message: str) -> bool:
+    normalized = re.sub(r"[\s,.!?~]+", " ", message.casefold()).strip()
+    return normalized in {
+        "hi",
+        "hello",
+        "hey",
+        "good morning",
+        "good afternoon",
+        "good evening",
+        "안녕",
+        "안녕하세요",
     }
 
 

@@ -1,5 +1,7 @@
 import os
 from pathlib import Path
+
+from dotenv import dotenv_values
 from pydantic import BaseModel
 
 
@@ -14,25 +16,39 @@ class Settings(BaseModel):
     whatsapp_graph_api_version: str | None = None
     whatsapp_verify_token: str | None = None
     whatsapp_app_secret: str | None = None
-    gemini_api_key: str | None = None
-    gemini_model: str = "gemini-3.5-flash-lite"
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-sonnet-5"
+    anthropic_max_tokens: int = 4096
     mock_listings_path: Path = project_root / "backend" / "data" / "listings.json"
 
     @classmethod
     def from_env(cls) -> "Settings":
         project_root = Path(__file__).resolve().parents[2]
-        configured_listings_path = os.getenv("LISTINGS_PATH")
+        file_values = dotenv_values(project_root / ".env")
+
+        def configured(name: str, default: str | None = None) -> str | None:
+            environment_value = os.getenv(name)
+            if environment_value is not None:
+                return environment_value
+            file_value = file_values.get(name)
+            return str(file_value) if file_value is not None else default
+
+        configured_listings_path = configured("LISTINGS_PATH")
         return cls(
             project_root=project_root,
             data_dir=project_root / "data",
-            messaging_mode=os.getenv("MESSAGING_MODE", "simulator"),
-            whatsapp_access_token=os.getenv("WHATSAPP_ACCESS_TOKEN"),
-            whatsapp_phone_number_id=os.getenv("WHATSAPP_PHONE_NUMBER_ID"),
-            whatsapp_graph_api_version=os.getenv("WHATSAPP_GRAPH_API_VERSION"),
-            whatsapp_verify_token=os.getenv("WHATSAPP_VERIFY_TOKEN"),
-            whatsapp_app_secret=os.getenv("WHATSAPP_APP_SECRET"),
-            gemini_api_key=os.getenv("GEMINI_API_KEY"),
-            gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+            messaging_mode=configured("MESSAGING_MODE", "simulator") or "simulator",
+            whatsapp_access_token=configured("WHATSAPP_ACCESS_TOKEN"),
+            whatsapp_phone_number_id=configured("WHATSAPP_PHONE_NUMBER_ID"),
+            whatsapp_graph_api_version=configured("WHATSAPP_GRAPH_API_VERSION"),
+            whatsapp_verify_token=configured("WHATSAPP_VERIFY_TOKEN"),
+            whatsapp_app_secret=configured("WHATSAPP_APP_SECRET"),
+            anthropic_api_key=configured("ANTHROPIC_API_KEY"),
+            anthropic_model=configured("ANTHROPIC_MODEL", "claude-sonnet-5")
+            or "claude-sonnet-5",
+            anthropic_max_tokens=int(
+                configured("ANTHROPIC_MAX_TOKENS", "4096") or "4096"
+            ),
             mock_listings_path=(
                 Path(configured_listings_path)
                 if configured_listings_path

@@ -183,7 +183,7 @@ curl -X POST http://127.0.0.1:8000/api/outreach/start ^
 
 ## Natural-Language Parsing and Search
 
-`POST /api/chat` uses Gemini structured output when `GEMINI_API_KEY` is configured
+`POST /api/chat` uses Claude structured output when `ANTHROPIC_API_KEY` is configured
 and automatically falls back to the deterministic parser if it is unavailable.
 Every turn is validated as a `UserSearchPolicy` and merged into the session before
 the approved CSV is filtered and ranked. Known hard-constraint conflicts are
@@ -195,8 +195,8 @@ needing verification.
 - `POST /api/listings/search` filters and ranks the 25 synthetic records in
   `backend/data/listings.json`.
 
-Copy `.env.example` to `.env`, add a Gemini API key, and export the values before
-starting the backend to enable unrestricted natural-language extraction. Chat and
+Copy `.env.example` to `.env` and add an Anthropic API key before starting the
+backend to enable unrestricted natural-language extraction. Chat and
 all tests continue to work with the deterministic fallback when no key is present.
 The application does not execute price negotiation or binding acceptance.
 

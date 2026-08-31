@@ -25,7 +25,7 @@ def test_binding_acceptance_is_never_enabled() -> None:
         )
 
 
-def test_policy_schema_is_gemini_compatible() -> None:
+def test_policy_schema_is_structured_output_compatible() -> None:
     schema_json = json.dumps(UserPolicy.model_json_schema())
     assert "exclusiveMinimum" not in schema_json
     assert '"minimum": 1' in schema_json

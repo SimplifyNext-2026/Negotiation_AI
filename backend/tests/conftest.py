@@ -1,6 +1,10 @@
+import os
 from pathlib import Path
 
 import pytest
+
+# Never allow the test suite to spend against a developer's real API key from .env.
+os.environ["ANTHROPIC_API_KEY"] = ""
 
 from backend.app.persistence.database import store
 

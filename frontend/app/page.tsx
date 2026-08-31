@@ -13,9 +13,8 @@ import {
   ListingLoadState
 } from "../services/types";
 
-const DEMO_SESSION_ID = "SESSION_001";
-
 export default function Page() {
+  const [demoSessionId, setDemoSessionId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<ListingFilter>("All");
   const [importState, setImportState] = useState<ImportState>({ status: "loading" });
   const [listingState, setListingState] = useState<ListingLoadState>({ status: "loading" });
@@ -34,6 +33,10 @@ export default function Page() {
   const listingSessionIdRef = useRef<string | null>(null);
   const refreshTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pendingRefreshes = useRef(new Map<string, { facts: boolean; conversation: boolean }>());
+
+  useEffect(() => {
+    setDemoSessionId(createSessionId());
+  }, []);
 
   const loadApprovedListings = useCallback(async () => {
     const currentRequest = ++requestId.current;
@@ -162,6 +165,7 @@ export default function Page() {
       setActiveFilter("All");
       setSelectedListingId(listings[0]?.listing_id ?? null);
       setListingSessionId(null);
+      setDemoSessionId(createSessionId());
       setFollowUpListingIds([]);
       setFactVersions({});
       setConversationVersions({});
@@ -252,14 +256,20 @@ export default function Page() {
         </div>
       </header>
       <section className="split">
-        <ChatPanel
-          key={`chat-${demoGeneration}`}
-          importState={importState}
-          onSearchResults={handleSearchResults}
-          sessionId={DEMO_SESSION_ID}
-          followUpListingIds={followUpListingIds}
-          onFollowUpCreated={refreshCurrentListings}
-        />
+        {demoSessionId ? (
+          <ChatPanel
+            key={`chat-${demoGeneration}`}
+            importState={importState}
+            onSearchResults={handleSearchResults}
+            sessionId={demoSessionId}
+            followUpListingIds={followUpListingIds}
+            onFollowUpCreated={refreshCurrentListings}
+          />
+        ) : (
+          <section className="chatPanel" aria-busy="true">
+            <div className="workspaceState">Starting a new chat session...</div>
+          </section>
+        )}
         <PropertyWorkspace
           key={`workspace-${demoGeneration}`}
           loadState={listingState}
@@ -271,7 +281,7 @@ export default function Page() {
           onSelectListing={setSelectedListingId}
           emptyMessage={emptyMessage}
           onRetry={loadApprovedListings}
-          sessionId={listingSessionId ?? DEMO_SESSION_ID}
+          sessionId={listingSessionId ?? demoSessionId ?? "SESSION_PENDING"}
           onListingsRefresh={refreshCurrentListings}
           onDemoRepliesApplied={handleDemoRepliesApplied}
           factVersions={factVersions}
@@ -280,6 +290,13 @@ export default function Page() {
       </section>
     </main>
   );
+}
+
+function createSessionId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return `SESSION_${crypto.randomUUID()}`;
+  }
+  return `SESSION_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 }
 
 function incrementVersions(current: Record<string, number>, listingIds: string[]) {

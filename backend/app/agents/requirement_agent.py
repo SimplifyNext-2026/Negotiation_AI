@@ -223,7 +223,7 @@ def parse_max_budget_followup(message: str) -> int | None:
 
 
 class RequirementParsingError(RuntimeError):
-    """Raised when Gemini requirements cannot be safely parsed."""
+    """Raised when provider output cannot be safely parsed as requirements."""
 
 
 class RequirementAgent:
