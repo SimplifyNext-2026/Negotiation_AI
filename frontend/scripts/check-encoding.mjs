@@ -1,7 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { extname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const frontendRoot = new URL("../", import.meta.url);
+const frontendRoot = fileURLToPath(new URL("../", import.meta.url));
 const sourceDirectories = ["app", "components", "services"];
 const sourceExtensions = new Set([".css", ".ts", ".tsx"]);
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -16,9 +17,9 @@ const suspiciousCodePoints = new Map([
 const failures = [];
 
 for (const directory of sourceDirectories) {
-  for (const filePath of await sourceFiles(new URL(`${directory}/`, frontendRoot))) {
+  for (const filePath of await sourceFiles(join(frontendRoot, directory))) {
     const bytes = await readFile(filePath);
-    const displayPath = relative(frontendRoot.pathname, filePath);
+    const displayPath = relative(frontendRoot, filePath);
     let text;
 
     try {
@@ -50,12 +51,12 @@ if (failures.length > 0) {
   console.log("Frontend source is valid UTF-8 with no known mojibake markers.");
 }
 
-async function sourceFiles(directoryUrl) {
+async function sourceFiles(directoryPath) {
   const files = [];
-  for (const entry of await readdir(directoryUrl, { withFileTypes: true })) {
-    const entryPath = join(directoryUrl.pathname, entry.name);
+  for (const entry of await readdir(directoryPath, { withFileTypes: true })) {
+    const entryPath = join(directoryPath, entry.name);
     if (entry.isDirectory()) {
-      files.push(...await sourceFiles(new URL(`${entry.name}/`, directoryUrl)));
+      files.push(...await sourceFiles(entryPath));
     } else if (entry.isFile() && sourceExtensions.has(extname(entry.name))) {
       files.push(entryPath);
     }
