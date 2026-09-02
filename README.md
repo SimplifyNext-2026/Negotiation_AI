@@ -83,6 +83,11 @@ access token. Real sends remain subject to the same approved-contact and consent
 checks as simulator sends. A successful Cloud API response is recorded as
 `ACCEPTED`; webhook delivery updates are handled separately.
 
+For the guarded, single-recipient hackathon validation path, follow
+[docs/whatsapp-live-validation.md](docs/whatsapp-live-validation.md). Live-test
+mode is off by default and requires one configured listing whose imported
+contact exactly matches the environment recipient.
+
 The WhatsApp callback URL is `/webhooks/whatsapp`. Its `GET` endpoint implements
 Meta's verification challenge using `WHATSAPP_VERIFY_TOKEN`. Its `POST` endpoint
 requires a valid `X-Hub-Signature-256` generated from the unmodified request body

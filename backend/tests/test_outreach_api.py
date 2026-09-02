@@ -1,3 +1,6 @@
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 from fastapi.testclient import TestClient
 
 from backend.app.adapters.messaging.base import (
@@ -5,6 +8,7 @@ from backend.app.adapters.messaging.base import (
     MessagingAdapter,
     MessagingSendError,
 )
+import backend.app.orchestrator as orchestrator
 from backend.app.config import settings
 from backend.app.main import app
 from backend.app.orchestrator import start_outreach
@@ -172,3 +176,151 @@ def test_provider_failure_marks_listing_failed_and_continues_batch() -> None:
     successful_message = store.messages["CSV_002"][-1]
     assert successful_message.message_id is not None
     assert successful_message.delivery_status == "ACCEPTED"
+
+
+def test_cloud_batch_behavior_remains_available_outside_live_test_mode(
+    monkeypatch,
+) -> None:
+    assert client.post("/api/imports/seed").status_code == 200
+    monkeypatch.setattr(settings, "messaging_mode", "whatsapp_cloud")
+    monkeypatch.setattr(settings, "whatsapp_live_test_mode", False)
+    adapter = RecordingAdapter()
+
+    result = start_outreach(
+        ["CSV_001", "CSV_002"], "SESSION_CLOUD_BATCH", messaging=adapter
+    )
+
+    assert len(adapter.calls) == 2
+    assert [item["listing_id"] for item in result["sent"]] == [
+        "CSV_001",
+        "CSV_002",
+    ]
+
+
+def test_live_test_rejects_batch_before_constructing_cloud_adapter(
+    monkeypatch,
+) -> None:
+    assert client.post("/api/imports/seed").status_code == 200
+    _configure_live_test(monkeypatch, "CSV_001", store.contacts["CSV_001"].phone)
+    constructions = 0
+
+    def unexpected_factory(_settings):
+        nonlocal constructions
+        constructions += 1
+        raise AssertionError("Cloud adapter must not be constructed")
+
+    monkeypatch.setattr(orchestrator, "build_messaging_adapter", unexpected_factory)
+    response = client.post(
+        "/api/outreach/start",
+        json={
+            "session_id": "SESSION_LIVE_TEST",
+            "listing_ids": ["CSV_001", "CSV_002"],
+            "channel": "WHATSAPP",
+        },
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "WhatsApp live-test mode requires exactly one listing"
+    )
+    assert constructions == 0
+
+
+def test_live_test_rejects_listing_or_recipient_mismatch_before_adapter(
+    monkeypatch,
+) -> None:
+    assert client.post("/api/imports/seed").status_code == 200
+    _configure_live_test(monkeypatch, "CSV_001", "+6599999999")
+    monkeypatch.setattr(
+        orchestrator,
+        "build_messaging_adapter",
+        lambda _settings: (_ for _ in ()).throw(
+            AssertionError("Cloud adapter must not be constructed")
+        ),
+    )
+
+    wrong_listing = client.post(
+        "/api/outreach/start",
+        json={
+            "session_id": "SESSION_LIVE_TEST",
+            "listing_ids": ["CSV_002"],
+            "channel": "WHATSAPP",
+        },
+    )
+    wrong_recipient = client.post(
+        "/api/outreach/start",
+        json={
+            "session_id": "SESSION_LIVE_TEST",
+            "listing_ids": ["CSV_001"],
+            "channel": "WHATSAPP",
+        },
+    )
+
+    assert wrong_listing.status_code == 503
+    assert "not allowed" in wrong_listing.json()["detail"]
+    assert wrong_recipient.status_code == 503
+    assert "configured WhatsApp live-test recipient" in wrong_recipient.json()["detail"]
+    assert "+6599999999" not in wrong_recipient.text
+
+
+def test_live_test_checks_consent_before_constructing_adapter(monkeypatch) -> None:
+    assert client.post("/api/imports/seed").status_code == 200
+    contact = store.contacts["CSV_001"]
+    _configure_live_test(monkeypatch, "CSV_001", contact.phone)
+    del store.consents[contact.contact_id]
+    monkeypatch.setattr(
+        orchestrator,
+        "build_messaging_adapter",
+        lambda _settings: (_ for _ in ()).throw(
+            AssertionError("Cloud adapter must not be constructed")
+        ),
+    )
+
+    response = client.post(
+        "/api/outreach/start",
+        json={
+            "session_id": "SESSION_LIVE_TEST",
+            "listing_ids": ["CSV_001"],
+            "channel": "WHATSAPP",
+        },
+    )
+
+    assert response.status_code == 503
+    assert "authorized consent" in response.json()["detail"]
+
+
+def test_live_test_repeated_and_concurrent_requests_send_only_once(
+    monkeypatch,
+) -> None:
+    assert client.post("/api/imports/seed").status_code == 200
+    recipient = store.contacts["CSV_001"].phone
+    _configure_live_test(monkeypatch, "CSV_001", recipient)
+
+    class SlowRecordingAdapter(RecordingAdapter):
+        def send_message(self, contact_phone: str, message: str) -> DeliveryResult:
+            time.sleep(0.05)
+            return super().send_message(contact_phone, message)
+
+    adapter = SlowRecordingAdapter()
+
+    def send() -> dict:
+        return start_outreach(
+            ["CSV_001"], "SESSION_LIVE_TEST", messaging=adapter
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: send(), range(2)))
+    repeated = send()
+
+    assert len(adapter.calls) == 1
+    assert sum(len(result["sent"]) for result in results) == 1
+    assert repeated["sent"] == []
+    assert repeated["waiting"] == ["CSV_001"]
+    assert len(store.messages["CSV_001"]) == 1
+
+
+def _configure_live_test(monkeypatch, listing_id: str, recipient: str) -> None:
+    monkeypatch.setattr(settings, "messaging_mode", "whatsapp_cloud")
+    monkeypatch.setattr(settings, "whatsapp_live_test_mode", True)
+    monkeypatch.setattr(settings, "whatsapp_live_test_listing_id", listing_id)
+    monkeypatch.setattr(settings, "whatsapp_live_test_recipient", recipient)

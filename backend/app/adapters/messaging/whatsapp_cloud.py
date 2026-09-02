@@ -62,7 +62,7 @@ class WhatsAppCloudAdapter(MessagingAdapter):
         self._timeout_seconds = timeout_seconds
 
     def send_message(self, contact_phone: str, message: str) -> DeliveryResult:
-        recipient = _normalize_phone_number(contact_phone)
+        recipient = normalize_phone_number(contact_phone)
         if not message or not message.strip():
             raise MessagingSendError(
                 "WhatsApp message body must not be empty",
@@ -132,7 +132,7 @@ class WhatsAppCloudAdapter(MessagingAdapter):
             return client.post(**request)
 
 
-def _normalize_phone_number(value: str) -> str:
+def normalize_phone_number(value: str) -> str:
     if not value or not re.fullmatch(r"\+?[0-9\s().-]+", value.strip()):
         raise MessagingSendError(
             "Contact phone must be a valid international number",

@@ -1,10 +1,16 @@
+import hmac
 import json
 import logging
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from backend.app.adapters.messaging.base import MessagingAdapter, MessagingSendError
+from backend.app.adapters.messaging.base import (
+    MessagingAdapter,
+    MessagingConfigurationError,
+    MessagingSendError,
+)
 from backend.app.adapters.messaging.factory import build_messaging_adapter
+from backend.app.adapters.messaging.whatsapp_cloud import normalize_phone_number
 from backend.app.adapters.property.company_csv import CompanyListingCsvAdapter
 from backend.app.agents.reply_extractor import extract_facts
 from backend.app.agents.requirement_agent import (
@@ -25,6 +31,7 @@ from backend.app.domain.living_condition import LivingConditionField
 from backend.app.domain.outreach import OutreachStatus
 from backend.app.events.event_bus import event_bus
 from backend.app.domain.search_policy import UserSearchPolicy, merge_search_policies
+from backend.app.outreach.consent_service import can_contact
 from backend.app.outreach.outreach_manager import prepare_outreach
 from backend.app.persistence.database import store
 from backend.app.property.filter import filter_listings
@@ -485,6 +492,25 @@ def start_outreach(
     session_id: str | None = None,
     messaging: MessagingAdapter | None = None,
 ) -> dict:
+    live_test = (
+        settings.messaging_mode.strip().casefold() == "whatsapp_cloud"
+        and settings.whatsapp_live_test_mode
+    )
+    if live_test:
+        _validate_live_test_outreach(listing_ids)
+        with store.state_lock:
+            existing = _existing_live_test_result(listing_ids[0])
+            if existing is not None:
+                return existing
+            return _start_outreach(listing_ids, session_id, messaging)
+    return _start_outreach(listing_ids, session_id, messaging)
+
+
+def _start_outreach(
+    listing_ids: list[str],
+    session_id: str | None,
+    messaging: MessagingAdapter | None,
+) -> dict:
     messaging = messaging or build_messaging_adapter(settings)
     sent: list[dict] = []
     failed: list[dict] = []
@@ -606,6 +632,71 @@ def start_outreach(
     }
 
 
+def _validate_live_test_outreach(listing_ids: list[str]) -> None:
+    if len(listing_ids) != 1:
+        raise MessagingConfigurationError(
+            "WhatsApp live-test mode requires exactly one listing"
+        )
+
+    configured_listing = (settings.whatsapp_live_test_listing_id or "").strip()
+    configured_recipient = (settings.whatsapp_live_test_recipient or "").strip()
+    if not configured_listing or not configured_recipient:
+        raise MessagingConfigurationError(
+            "WhatsApp live-test listing and recipient must be configured"
+        )
+    if listing_ids[0] != configured_listing:
+        raise MessagingConfigurationError(
+            "Requested listing is not allowed in WhatsApp live-test mode"
+        )
+
+    contact = store.contacts.get(configured_listing)
+    if contact is None:
+        raise MessagingConfigurationError(
+            "Configured WhatsApp live-test listing has no contact"
+        )
+    consent = store.consents.get(contact.contact_id)
+    if not contact.whatsapp_available or not can_contact(consent, "WHATSAPP"):
+        raise MessagingConfigurationError(
+            "Configured WhatsApp live-test contact does not have authorized consent"
+        )
+    try:
+        actual = normalize_phone_number(contact.phone)
+        expected = normalize_phone_number(configured_recipient)
+    except MessagingSendError as exc:
+        raise MessagingConfigurationError(
+            "WhatsApp live-test recipient configuration is invalid"
+        ) from exc
+    if not hmac.compare_digest(actual, expected):
+        raise MessagingConfigurationError(
+            "Selected contact is not the configured WhatsApp live-test recipient"
+        )
+
+
+def _existing_live_test_result(listing_id: str) -> dict | None:
+    outreach = store.outreach.get(listing_id)
+    if outreach is None:
+        return None
+    no_consent = [listing_id] if outreach.status == OutreachStatus.NO_CONSENT else []
+    waiting = (
+        [listing_id]
+        if outreach.status
+        in {
+            OutreachStatus.WAITING_FOR_REPLY,
+            OutreachStatus.FOLLOW_UP_REQUIRED,
+            OutreachStatus.REPLIED,
+        }
+        else []
+    )
+    blocked = [] if no_consent or waiting else [listing_id]
+    return {
+        "sent": [],
+        "failed": [],
+        "blocked": blocked,
+        "no_consent": no_consent,
+        "waiting": waiting,
+    }
+
+
 def process_whatsapp_webhook(
     payload: ParsedWhatsAppPayload,
     expected_phone_number_id: str | None = None,
@@ -615,6 +706,7 @@ def process_whatsapp_webhook(
         "duplicate_messages": 0,
         "ignored_messages": payload.ignored_count,
         "delivery_updates": 0,
+        "duplicate_delivery_updates": 0,
     }
     for message in payload.messages:
         if not store.claim_webhook_message(message.message_id):
@@ -661,10 +753,32 @@ def process_whatsapp_webhook(
         ):
             summary["ignored_messages"] += 1
             continue
-        if apply_whatsapp_delivery_update(update):
-            summary["delivery_updates"] += 1
-        else:
+        normalized_status = normalize_delivery_status(update.status)
+        if normalized_status == "UNKNOWN":
             summary["ignored_messages"] += 1
+            continue
+        if not store.claim_webhook_delivery(
+            update.message_id, normalized_status, update.occurred_at
+        ):
+            summary["duplicate_delivery_updates"] += 1
+            continue
+        try:
+            applied = apply_whatsapp_delivery_update(update)
+            store.complete_webhook_delivery(
+                update.message_id,
+                normalized_status,
+                update.occurred_at,
+                "PROCESSED" if applied else "UNROUTABLE",
+            )
+            if applied:
+                summary["delivery_updates"] += 1
+            else:
+                summary["ignored_messages"] += 1
+        except Exception:
+            store.release_webhook_delivery(
+                update.message_id, normalized_status, update.occurred_at
+            )
+            raise
     return summary
 
 

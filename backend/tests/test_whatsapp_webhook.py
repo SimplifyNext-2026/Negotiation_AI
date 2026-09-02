@@ -250,8 +250,16 @@ def test_ambiguous_sender_is_not_guessed() -> None:
     assert store.messages.get("CSV_002", []) == []
 
 
-def test_delivery_updates_persist_and_failed_status_updates_outreach() -> None:
+def test_delivery_updates_persist_and_failed_status_updates_outreach(
+    monkeypatch,
+) -> None:
     assert client.post("/api/imports/seed").status_code == 200
+    published: list[tuple[str, dict]] = []
+    monkeypatch.setattr(
+        orchestrator.event_bus,
+        "publish",
+        lambda event_type, payload: published.append((event_type, payload)),
+    )
     outreach_response = client.post(
         "/api/outreach/start",
         json={
@@ -261,18 +269,27 @@ def test_delivery_updates_persist_and_failed_status_updates_outreach() -> None:
         },
     ).json()
     outbound_id = outreach_response["sent"][0]["delivery"]["message_id"]
+    published.clear()
 
     delivered = _post_signed(_status_payload(outbound_id, "delivered"))
+    duplicate_delivered = _post_signed(_status_payload(outbound_id, "delivered"))
     failed = _post_signed(_status_payload(outbound_id, "failed", error_code=131026))
 
     assert delivered.status_code == 200
     assert delivered.json()["delivery_updates"] == 1
+    assert duplicate_delivered.status_code == 200
+    assert duplicate_delivered.json()["delivery_updates"] == 0
+    assert duplicate_delivered.json()["duplicate_delivery_updates"] == 1
     assert failed.status_code == 200
     assert failed.json()["delivery_updates"] == 1
     outbound = store.messages["CSV_001"][0]
     assert outbound.delivery_status == "FAILED"
     assert outbound.delivery_updated_at == "2026-05-28T20:26:42+00:00"
     assert store.outreach["CSV_001"].status.value == "FAILED"
+    assert [event for event, _ in published] == [
+        "MESSAGE_DELIVERY_UPDATED",
+        "MESSAGE_DELIVERY_UPDATED",
+    ]
 
 
 def test_webhook_receipt_deduplication_survives_store_reinstantiation(
@@ -284,6 +301,26 @@ def test_webhook_receipt_deduplication_survives_store_reinstantiation(
     restarted = SQLiteStore(isolated_database)
 
     assert restarted.claim_webhook_message("wamid.PERSISTED") is False
+
+
+def test_delivery_receipt_deduplication_survives_store_reinstantiation(
+    isolated_database,
+) -> None:
+    assert store.claim_webhook_delivery(
+        "wamid.DELIVERY_PERSISTED", "DELIVERED", "2026-08-21T12:00:00+00:00"
+    ) is True
+    store.complete_webhook_delivery(
+        "wamid.DELIVERY_PERSISTED",
+        "DELIVERED",
+        "2026-08-21T12:00:00+00:00",
+        "PROCESSED",
+    )
+
+    restarted = SQLiteStore(isolated_database)
+
+    assert restarted.claim_webhook_delivery(
+        "wamid.DELIVERY_PERSISTED", "DELIVERED", "2026-08-21T12:00:00+00:00"
+    ) is False
 
 
 def test_signed_malformed_payload_returns_400_without_echoing_payload() -> None:

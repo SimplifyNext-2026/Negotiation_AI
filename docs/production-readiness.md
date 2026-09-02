@@ -19,7 +19,7 @@ must have an owner, evidence, and approval before real operation.
 | Consent | Outreach requires an `AUTHORIZED` WhatsApp consent with `RENTAL_INFORMATION_INQUIRY` scope. The CSV records source, reference, and capture time. | Verify authorization evidence before import. Expiry is modeled but not checked against the current time; revoke or expire records upstream, or implement expiry enforcement before sending. |
 | Data retention | Demo reset can clear the local database in simulator mode. There is no scheduled retention or production purge workflow. | Approve retention periods and implement deletion/export procedures for contacts, messages, facts, webhook receipts, logs, and backups. |
 | Property sourcing | The runtime property adapter reads company-approved CSV data; mock search reads a packaged JSON file. No marketplace login, crawler, or page scraper exists. | Keep the adapter boundary and approved-source review in place. Reject unapproved imports and review any future property adapter as a compliance change. |
-| WhatsApp | The Cloud adapter, consent gate, signed webhook validation, phone-number-ID check, delivery tracking, and persistent deduplication exist. | Complete the Meta configuration, template/window review, secret management, HTTPS callback registration, and a controlled real-send test. |
+| WhatsApp | The Cloud adapter, consent gate, signed webhook validation, phone-number-ID check, delivery tracking, and persistent deduplication exist. A controlled Phase 1 test proved real outbound delivery and the local signed-webhook path, but Meta did not deliver the real inbound event to the active callback. | Resolve and independently verify the Meta webhook delivery association, then complete inbound, delivery-status, extraction, deduplication, and realtime evidence before claiming an end-to-end pass. |
 
 ## Environment Variable Reference
 
@@ -98,7 +98,27 @@ authorization to fetch or ingest the linked listing page.
 - [ ] Meta template and customer-service-window rules are reviewed; required templates are approved before initiating conversations.
 - [ ] Every outreach target has current, evidenced WhatsApp consent for rental-information inquiries.
 - [ ] A controlled allowlisted-number send verifies accepted, delivered, failed, duplicate, and inbound-reply behavior.
+- [ ] Complete the local-only procedure in [whatsapp-live-validation.md](whatsapp-live-validation.md) without retaining recipient data or secrets.
 - [ ] Provider rate limits, retry policy, incident stop switch, and spend alerts are configured.
+
+### Issue #27 Phase 1 evidence
+
+The controlled validation produced a partial result:
+
+- A single self-consented outbound message was accepted and received.
+- The sender belongs to the configured WABA, and the current app subscription
+  to that WABA was confirmed and refreshed successfully.
+- Meta displayed the real replies in its messages event console, but sent no
+  webhook POST to the active temporary callback. Tunnel metrics recorded only
+  the callback verification GET.
+- A locally generated, correctly signed webhook POST crossed the loopback-only
+  proxy and reached the backend successfully. Automated proxy, signature,
+  parsing, routing, persistence, and deduplication coverage remains green.
+
+This evidence does not satisfy the real inbound, delivery-status, fact
+extraction, realtime, duplicate-replay, or restart portions of the checklist.
+Treat Meta webhook delivery as an external release blocker and do not claim a
+complete WhatsApp end-to-end cycle until those observations are obtained.
 
 ## Deployment Checklist
 
