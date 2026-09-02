@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.app.domain.listing import ListingState
+from backend.app.domain.search_policy import UserSearchPolicy
 from backend.app.main import app
 from backend.app.persistence.database import SQLiteStore, store
 
@@ -132,3 +134,36 @@ def test_reset_clears_database_and_seed_can_run_again() -> None:
             assert connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
     assert client.post("/api/imports/seed").status_code == 200
     assert len(store.listings) == 50
+
+
+def test_seed_does_not_rewrite_state_that_a_restart_restored() -> None:
+    """The frontend seeds on every load, including the reload that recovers a session."""
+    assert client.post("/api/imports/seed").status_code == 200
+    store.listings["CSV_001"] = store.listings["CSV_001"].model_copy(
+        update={"state": ListingState.OUTREACH_READY}
+    )
+    store.search_policies["SESSION_SEEDED"] = UserSearchPolicy.model_validate(
+        {"rent": {"max_monthly": 1400}}
+    )
+
+    second = client.post("/api/imports/seed")
+
+    assert second.status_code == 200
+    assert second.json()["listing_count"] == 50
+    assert second.json()["consents_attached"] is True
+    assert store.listings["CSV_001"].state == ListingState.OUTREACH_READY
+    assert store.search_policies["SESSION_SEEDED"].rent.max_monthly == 1400
+
+
+def test_demo_reset_still_reseeds_from_the_csv() -> None:
+    """Idempotent seeding must not disable the deliberate reset path."""
+    assert client.post("/api/imports/seed").status_code == 200
+    store.listings["CSV_001"] = store.listings["CSV_001"].model_copy(
+        update={"state": ListingState.OUTREACH_READY}
+    )
+    store.search_policies["SESSION_SEEDED"] = UserSearchPolicy()
+
+    assert client.post("/api/imports/demo-reset", json={}).status_code == 200
+
+    assert store.listings["CSV_001"].state == ListingState.VALIDATED
+    assert "SESSION_SEEDED" not in store.search_policies

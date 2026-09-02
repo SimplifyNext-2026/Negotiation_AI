@@ -7,7 +7,11 @@ from pydantic import BaseModel, Field
 
 from backend.app.config import settings
 from backend.app.domain.validation import RowValidationError
-from backend.app.orchestrator import import_listings, reset_demo_state
+from backend.app.orchestrator import (
+    import_listings,
+    reset_demo_state,
+    seed_listings_if_needed,
+)
 
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
@@ -51,9 +55,17 @@ class DemoResetResponse(BaseModel):
 
 
 def _run_import(path: Path, permission_reference: str) -> ImportSummary:
+    return _summarize(import_listings, path, permission_reference)
+
+
+def _run_seed(path: Path, permission_reference: str) -> ImportSummary:
+    return _summarize(seed_listings_if_needed, path, permission_reference)
+
+
+def _summarize(run, path: Path, permission_reference: str) -> ImportSummary:
     try:
         summary = ImportSummary.model_validate(
-            import_listings(path, permission_reference)
+            run(path, permission_reference)
         )
     except FileNotFoundError as exc:
         raise HTTPException(
@@ -85,10 +97,14 @@ def import_listing_csv(request: ImportRequest) -> ImportSummary:
 
 @router.post("/seed", response_model=ImportSummary)
 def import_seed_listings() -> ImportSummary:
-    """Idempotently load the company-approved demo CSV from its fixed path."""
+    """Load the company-approved demo CSV once; later calls describe that import.
+
+    The frontend calls this on every page load, so it must not rewrite state that
+    a restart just restored. Use /api/imports/demo-reset to reseed deliberately.
+    """
 
     path = settings.data_dir / settings.default_csv
-    return _run_import(path, "company-approval-seed")
+    return _run_seed(path, "company-approval-seed")
 
 
 @router.post("/demo-reset", response_model=DemoResetResponse)

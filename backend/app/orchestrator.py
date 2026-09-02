@@ -20,6 +20,7 @@ from backend.app.domain.conversation import (
     ConversationSender,
     MessageDirection,
 )
+from backend.app.domain.imports import CompanyListingImport
 from backend.app.domain.living_condition import LivingConditionField
 from backend.app.domain.outreach import OutreachStatus
 from backend.app.events.event_bus import event_bus
@@ -44,6 +45,40 @@ logger = logging.getLogger(__name__)
 def import_listings(path: Path, permission_reference: str) -> dict:
     with store.state_lock:
         return _import_listings(path, permission_reference)
+
+
+def seed_listings_if_needed(path: Path, permission_reference: str) -> dict:
+    """Import the approved CSV once, then describe the existing import instead.
+
+    The frontend calls this on every page load, including the reload that
+    recovers a session after a backend restart. Reimporting would rewrite the
+    listing, contact, consent and raw-row tables on each of those loads, so an
+    already-seeded database is summarised from stored state instead. Use
+    reset_demo_state to deliberately reseed from the CSV.
+    """
+    with store.state_lock:
+        import_record = store.import_record
+        if import_record is None:
+            return _import_listings(path, permission_reference)
+        return _stored_import_summary(import_record)
+
+
+def _stored_import_summary(import_record: CompanyListingImport) -> dict:
+    invalid_row_count = import_record.row_count - import_record.valid_row_count
+    listing_count = len(store.listings)
+    consent_count = len(store.consents)
+    return {
+        "status": "ready" if invalid_row_count == 0 else "partial",
+        "import_id": import_record.import_id,
+        "row_count": import_record.row_count,
+        "valid_row_count": import_record.valid_row_count,
+        "invalid_row_count": invalid_row_count,
+        "listing_count": listing_count,
+        "contact_count": len(store.contacts),
+        "consent_count": consent_count,
+        "consents_attached": consent_count == listing_count,
+        "validation_errors": store.validation_errors,
+    }
 
 
 def _import_listings(path: Path, permission_reference: str) -> dict:

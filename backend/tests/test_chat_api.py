@@ -414,3 +414,22 @@ def test_activity_reports_the_fallback_when_claude_is_unavailable() -> None:
     assert body["activity"][0] == "Requirement parsed by fallback (Claude unavailable)"
     assert "Clementi" in body["policy"]["area"]["names"]
     assert body["policy"]["rent"]["max_monthly"] == 1500
+
+
+def test_session_policy_endpoint_restores_a_stored_search() -> None:
+    client.post(
+        "/api/chat",
+        json={"session_id": "SESSION_RESTORE", "message": "Clementi under S$1,400"},
+    )
+
+    response = client.get("/api/chat/sessions/SESSION_RESTORE")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["session_id"] == "SESSION_RESTORE"
+    assert body["policy"]["rent"]["max_monthly"] == 1400
+    assert body["policy"]["needs_max_budget"] is False
+
+
+def test_session_policy_endpoint_404s_for_a_session_that_never_searched() -> None:
+    assert client.get("/api/chat/sessions/SESSION_NEVER_SEARCHED").status_code == 404

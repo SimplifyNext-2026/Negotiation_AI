@@ -45,6 +45,13 @@ The approved outreach CSV is currently loaded from
 `data/approved_listings.csv`; its directory and filename are not production
 environment settings. Treat changing that source as a reviewed release change.
 
+## Restart and Recovery
+
+A full backend restart against the same SQLite database recovers all demo state; see
+[restart-persistence-validation.md](restart-persistence-validation.md) for the acceptance
+procedure, recorded results, and the `npm run verify:restart` harness. `DATABASE_PATH`
+must point at persistent storage in any deployed environment, or a restart starts empty.
+
 ## Consent and Data Handling Assumptions
 
 - Listing-data permission and permission to contact a person are separate

@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChatPanel } from "../components/chat/ChatPanel";
 import { PropertyWorkspace } from "../components/properties/PropertyWorkspace";
-import { fetchListingCard, fetchListingCards, importSeedListings, resetDemo } from "../services/api";
+import {
+  fetchListingCard,
+  fetchListingCards,
+  fetchSessionPolicy,
+  importSeedListings,
+  resetDemo
+} from "../services/api";
 import type { ListingFilter } from "../services/displayText";
 import { DomainEventType, openEventStream, RealtimeConnectionState } from "../services/events";
 import {
@@ -29,13 +35,17 @@ export default function Page() {
   const [isResettingDemo, setIsResettingDemo] = useState(false);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [resetError, setResetError] = useState<string | null>(null);
+  const [restoredNotice, setRestoredNotice] = useState<string | null>(null);
   const requestId = useRef(0);
+  const demoSessionIdRef = useRef<string | null>(null);
   const listingSessionIdRef = useRef<string | null>(null);
   const refreshTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pendingRefreshes = useRef(new Map<string, { facts: boolean; conversation: boolean }>());
 
   useEffect(() => {
-    setDemoSessionId(createSessionId());
+    const sessionId = loadSessionId();
+    demoSessionIdRef.current = sessionId;
+    setDemoSessionId(sessionId);
   }, []);
 
   const loadApprovedListings = useCallback(async () => {
@@ -50,12 +60,27 @@ export default function Page() {
       if (currentRequest !== requestId.current) return;
       setImportState({ status: "ready", summary });
 
-      const listings = await fetchListingCards();
+      // A reload after a backend restart keeps its session id, so the search
+      // that session already ran is restored instead of silently dropped.
+      const sessionId = demoSessionIdRef.current;
+      const restoredPolicy = sessionId
+        ? await fetchSessionPolicy(sessionId).catch(() => null)
+        : null;
+      if (currentRequest !== requestId.current) return;
+
+      const restoredSessionId = restoredPolicy && !restoredPolicy.needs_max_budget
+        ? sessionId
+        : null;
+      const listings = await fetchListingCards(restoredSessionId ?? undefined);
       if (currentRequest !== requestId.current) return;
       setListingState({ status: "ready", listings });
       setSelectedListingId(listings[0]?.listing_id ?? null);
-      setListingSessionId(null);
+      setListingSessionId(restoredSessionId);
+      listingSessionIdRef.current = restoredSessionId;
       setFollowUpListingIds([]);
+      setRestoredNotice(restoredSessionId
+        ? "Restored your previous search. Send a new message to change it."
+        : null);
       setEmptyMessage("No approved listings are available.");
     } catch (error: unknown) {
       if (currentRequest !== requestId.current) return;
@@ -70,12 +95,13 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
+    if (demoSessionId === null) return;
     void loadApprovedListings();
 
     return () => {
       requestId.current += 1;
     };
-  }, [loadApprovedListings]);
+  }, [demoSessionId, loadApprovedListings]);
 
   const allListings = listingState.status === "ready" ? listingState.listings : [];
 
@@ -165,7 +191,10 @@ export default function Page() {
       setActiveFilter("All");
       setSelectedListingId(listings[0]?.listing_id ?? null);
       setListingSessionId(null);
-      setDemoSessionId(createSessionId());
+      const nextSessionId = resetSessionId();
+      demoSessionIdRef.current = nextSessionId;
+      setDemoSessionId(nextSessionId);
+      setRestoredNotice(null);
       setFollowUpListingIds([]);
       setFactVersions({});
       setConversationVersions({});
@@ -252,6 +281,9 @@ export default function Page() {
             {isResettingDemo ? "Resetting demo..." : "Reset demo (demo only)"}
           </button>
           {resetNotice ? <span className="resetNotice" role="status">{resetNotice}</span> : null}
+          {restoredNotice && !resetNotice
+            ? <span className="resetNotice" role="status">{restoredNotice}</span>
+            : null}
           {resetError ? <span className="resetNotice error" role="alert">{resetError}</span> : null}
         </div>
       </header>
@@ -292,11 +324,34 @@ export default function Page() {
   );
 }
 
+const SESSION_STORAGE_KEY = "rental-finder.session-id";
+
 function createSessionId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return `SESSION_${crypto.randomUUID()}`;
   }
   return `SESSION_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+}
+
+/** Reuse this browser's session id so a reload can recover its search. */
+function loadSessionId(): string {
+  try {
+    const stored = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (stored) return stored;
+  } catch {
+    // Private-mode browsers throw on storage access; fall back to a fresh id.
+  }
+  return resetSessionId();
+}
+
+function resetSessionId(): string {
+  const sessionId = createSessionId();
+  try {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, sessionId);
+  } catch {
+    // Without storage the session simply does not survive a reload.
+  }
+  return sessionId;
 }
 
 function incrementVersions(current: Record<string, number>, listingIds: string[]) {

@@ -7,6 +7,10 @@ const testDatabase = path.resolve(__dirname, "test-results", `demo-flow-${proces
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: false,
+  // Every spec shares one backend and one SQLite database, and some of them reset
+  // the demo. Separate files would otherwise run across workers and wipe state out
+  // from under each other.
+  workers: 1,
   retries: 0,
   reporter: "line",
   use: {

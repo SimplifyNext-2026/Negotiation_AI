@@ -36,6 +36,18 @@ The root dev command starts both services:
 - Backend API: `http://127.0.0.1:8000`
 - Frontend: `http://127.0.0.1:3000`
 
+## Restart Persistence
+
+Application state lives in SQLite and survives a full backend restart: search policy,
+listings, outreach, conversation messages, and source-linked living-condition facts all
+reconstruct with no reseeding or database edits. The browser keeps its session id in
+`localStorage`, so a reload after a restart restores that session's search rather than
+falling back to the unfiltered import.
+
+Verify it with `npm run verify:restart` (add `-- --signal kill` for hard-kill WAL
+recovery). Procedure and recorded results:
+[docs/restart-persistence-validation.md](docs/restart-persistence-validation.md).
+
 ## Production Readiness
 
 Before using real listing data or enabling real WhatsApp traffic, complete the

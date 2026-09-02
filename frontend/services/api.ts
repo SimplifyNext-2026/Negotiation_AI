@@ -7,7 +7,8 @@ import {
   ImportSummary,
   ListingCard,
   LivingConditionFact,
-  OutreachStartResponse
+  OutreachStartResponse,
+  UserSearchPolicy
 } from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://127.0.0.1:8000";
@@ -48,6 +49,20 @@ export async function postChat(sessionId: string, message: string): Promise<Chat
     throw new Error(await responseError(response, "Chat request failed"));
   }
   return response.json();
+}
+
+/**
+ * Returns a session's stored requirements, or null when it never searched.
+ * Used on load to tell a restored session apart from a brand-new one.
+ */
+export async function fetchSessionPolicy(sessionId: string): Promise<UserSearchPolicy | null> {
+  const response = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(sessionId)}`);
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(await responseError(response, "Saved search could not be restored"));
+  }
+  const body: { policy: UserSearchPolicy } = await response.json();
+  return body.policy;
 }
 
 export async function fetchListingCards(sessionId?: string): Promise<ListingCard[]> {

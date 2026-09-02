@@ -48,7 +48,7 @@ def _visitors(c):
 def _utility(c):
     if not _has(c, "utilit", "electricity"): return None
     if "included" in c: return _r(LivingConditionField.UTILITY_FEE, "included", "FIXED_INCLUDED", HIGH)
-    match = re.search(r"utilit\w*[^.;]*?(?:between|from)\s*\$?\s*([\d,]+)\s*(?:and|to|-)\s*\$?\s*([\d,]+)", c)
+    match = re.search(r"utilit\w*[^.;]*?(?:between|from)\s*\$?\s*(\d[\d,]*)\s*(?:and|to|-)\s*\$?\s*(\d[\d,]*)", c)
     if match:
         values = [int(value.replace(",", "")) for value in match.groups()]
         return _r(LivingConditionField.UTILITY_FEE, values, "MONTHLY_RANGE", MEDIUM, True)
@@ -134,7 +134,7 @@ def _number_after(text, keyword, currency_preferred=False):
     match = re.search(rf"{keyword}\b([^.;]*)", text)
     if not match: return None
     tail = match.group(1)
-    pattern = r"\$\s*([\d,]+)" if currency_preferred and "$" in tail else r"(?:is|are|fee|costs?|about|around)?\s*\$?\s*([\d,]+)"
+    pattern = r"\$\s*(\d[\d,]*)" if currency_preferred and "$" in tail else r"(?:is|are|fee|costs?|about|around)?\s*\$?\s*(\d[\d,]*)"
     number = re.search(pattern, tail)
     return int(number.group(1).replace(",", "")) if number else None
 
