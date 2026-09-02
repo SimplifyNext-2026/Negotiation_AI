@@ -14,6 +14,7 @@
     "test:demo:backend": ".venv/bin/python -B -m pytest backend/tests/test_demo_flow.py",
     "test:demo:frontend": "npm --prefix frontend run test:ui -- tests/demo-flow.spec.ts",
     "test:demo": "npm run test:demo:backend && npm run test:demo:frontend",
+    "validate:claude": ".venv/bin/python -B scripts/validate_claude_parsing.py",
     "setup:backend": ".venv/bin/python -B -m pip install -r backend/requirements.txt"
   },
   "devDependencies": {

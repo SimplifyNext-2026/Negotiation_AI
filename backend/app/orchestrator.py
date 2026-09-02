@@ -136,7 +136,7 @@ def handle_chat(
             "activity": ["Greeting received", "Ready for rental requirements"],
         }
 
-    policy_update = _parse_chat_requirement(message, requirement_agent)
+    policy_update, parser_source = _parse_chat_requirement(message, requirement_agent)
 
     if (
         existing_policy is not None
@@ -158,7 +158,10 @@ def handle_chat(
             "policy": policy,
             "reply": "The rent range is contradictory. What minimum and maximum monthly rent should I use?",
             "listings": [],
-            "activity": ["Requirement parsed", "Rent range clarification requested"],
+            "activity": [
+                _parsed_activity(parser_source),
+                "Rent range clarification requested",
+            ],
         }
 
     if policy.needs_max_budget:
@@ -167,7 +170,10 @@ def handle_chat(
             "policy": policy,
             "reply": "The maximum monthly rent is missing. What is your upper budget?",
             "listings": [],
-            "activity": ["Requirement parsed", "Maximum budget requested"],
+            "activity": [
+                _parsed_activity(parser_source),
+                "Maximum budget requested",
+            ],
         }
 
     matches = filter_listings(
@@ -217,7 +223,12 @@ def handle_chat(
             needs_verification=verification_count,
         ),
         "listings": _listing_cards(selected),
-        "activity": ["Approved CSV checked", f"{len(ranked)} listings matched", f"{min(5, len(ranked))} outreach candidates selected"],
+        "activity": [
+            *_parser_notice(parser_source),
+            "Approved CSV checked",
+            f"{len(ranked)} listings matched",
+            f"{min(5, len(ranked))} outreach candidates selected",
+        ],
     }
 
 
@@ -260,21 +271,76 @@ def list_session_listings(session_id: str | None = None) -> list[ListingCard]:
     )
 
 
+PARSER_CLAUDE = "claude"
+PARSER_FALLBACK = "fallback"
+PARSER_DETERMINISTIC = "deterministic"
+
+
+def _parsed_activity(source: str) -> str:
+    """Name the parser that produced the policy in a clarification turn."""
+    if source == PARSER_CLAUDE:
+        return "Requirement parsed by Claude"
+    if source == PARSER_FALLBACK:
+        return "Requirement parsed by fallback (Claude unavailable)"
+    return "Requirement parsed"
+
+
+def _parser_notice(source: str) -> list[str]:
+    """Announce the parser only when Claude is configured for this deployment."""
+    if source == PARSER_DETERMINISTIC:
+        return []
+    return [_parsed_activity(source)]
+
+
 def _parse_chat_requirement(
     message: str,
     requirement_agent: RequirementAgent | None,
-) -> UserSearchPolicy:
+) -> tuple[UserSearchPolicy, str]:
     deterministic = parse_requirement(message)
     if requirement_agent is None:
-        return deterministic
+        return deterministic, PARSER_DETERMINISTIC
     try:
         llm_policy = requirement_agent.parse_search(message)
     except RequirementParsingError:
         logger.warning("Natural-language parser failed; using deterministic fallback")
-        return deterministic
-    # The deterministic parser protects exact rent-direction semantics; the LLM
-    # fills in unrestricted locations and phrasing that the fallback does not know.
-    return merge_search_policies(llm_policy, deterministic)
+        return deterministic, PARSER_FALLBACK
+    return _apply_deterministic_signals(llm_policy, deterministic), PARSER_CLAUDE
+
+
+def _apply_deterministic_signals(
+    llm_policy: UserSearchPolicy,
+    deterministic: UserSearchPolicy,
+) -> UserSearchPolicy:
+    """Keep the two deterministic signals that add value; let Claude own the rest.
+
+    The regex parser matches keywords positionally and cannot read negation, so
+    letting it override every field turns "not Clementi" into a Clementi search
+    and "I don't need cooking" into a cooking hard constraint. It still earns two
+    narrow overrides: exact rent-direction semantics, and area alias expansion,
+    which broadens recall (Clementi also matches West Coast and Clementi New Town).
+    Alias expansion only applies when both parsers agree on the same place.
+    """
+    protected = UserSearchPolicy()
+    protected.rent = deterministic.rent.model_copy(deep=True)
+    if _may_expand(llm_policy.area.names, deterministic.area.names):
+        protected.area.names = list(deterministic.area.names)
+    if _may_expand(llm_policy.area.mrt_names, deterministic.area.mrt_names):
+        protected.area.mrt_names = list(deterministic.area.mrt_names)
+    return merge_search_policies(llm_policy, protected)
+
+
+def _may_expand(llm_names: list[str], deterministic_names: list[str]) -> bool:
+    """Allow the alias list through unless it contradicts what Claude understood."""
+    if not deterministic_names:
+        return False
+    if not llm_names:
+        return True
+    return any(
+        llm_name.casefold() in alias.casefold()
+        or alias.casefold() in llm_name.casefold()
+        for llm_name in llm_names
+        for alias in deterministic_names
+    )
 
 
 def _search_reply(

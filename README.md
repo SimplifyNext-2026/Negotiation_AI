@@ -200,6 +200,13 @@ backend to enable unrestricted natural-language extraction. Chat and
 all tests continue to work with the deterministic fallback when no key is present.
 The application does not execute price negotiation or binding acceptance.
 
+Each chat response names the parser that answered it in `activity`
+(`Requirement parsed by Claude` or `Requirement parsed by fallback (Claude unavailable)`),
+so a demo cannot silently run on the fallback. The live acceptance procedure and its
+recorded results are in [docs/claude-parsing-validation.md](docs/claude-parsing-validation.md);
+run it with `npm run validate:claude -- --live`. It spends real API credits, which is why it
+is opt-in — the automated test suite never calls Anthropic.
+
 Example deterministic search:
 
 ```bash

@@ -1,5 +1,8 @@
 from fastapi.testclient import TestClient
 
+from backend.app.adapters.llm.base import LLMProvider, LLMProviderError
+from backend.app.agents.requirement_agent import RequirementAgent
+from backend.app.api.dependencies import get_chat_requirement_agent
 from backend.app.main import app
 from backend.app.persistence.database import store
 from backend.app.domain.search_policy import UserSearchPolicy
@@ -253,3 +256,161 @@ def test_chat_requests_clarification_for_contradictory_range() -> None:
         "Requirement parsed",
         "Rent range clarification requested",
     ]
+
+
+class StubSearchProvider(LLMProvider):
+    """Stands in for Claude so these tests never spend API credits."""
+
+    def __init__(self, policy: UserSearchPolicy | None = None, error: Exception | None = None):
+        self.policy = policy
+        self.error = error
+
+    def parse_user_policy(self, text: str):  # pragma: no cover - unused by /api/chat
+        raise NotImplementedError
+
+    def parse_search_policy(self, text: str) -> UserSearchPolicy:
+        if self.error:
+            raise self.error
+        assert self.policy is not None
+        return self.policy.model_copy(deep=True)
+
+
+def use_stub_parser(policy: UserSearchPolicy | None = None, error: Exception | None = None) -> None:
+    app.dependency_overrides[get_chat_requirement_agent] = lambda: RequirementAgent(
+        StubSearchProvider(policy=policy, error=error)
+    )
+
+
+def clear_stub_parser() -> None:
+    app.dependency_overrides.pop(get_chat_requirement_agent, None)
+
+
+def test_claude_area_wins_over_a_keyword_the_regex_matched_under_negation() -> None:
+    """"not Clementi, near Bishan" must not be turned into a Clementi search."""
+    use_stub_parser(
+        UserSearchPolicy.model_validate(
+            {"area": {"names": ["Bishan"]}, "rent": {"max_monthly": 1500}}
+        )
+    )
+    try:
+        response = client.post(
+            "/api/chat",
+            json={
+                "session_id": "SESSION_NEGATED_AREA",
+                "message": "Somewhere near Bishan, definitely not Clementi, under S$1,500",
+            },
+        )
+    finally:
+        clear_stub_parser()
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["policy"]["area"]["names"] == ["Bishan"]
+    assert "Clementi" not in body["policy"]["area"]["names"]
+
+
+def test_claude_constraint_wins_over_a_positive_keyword_match() -> None:
+    """"I don't need cooking" must not become a cooking hard constraint."""
+    use_stub_parser(
+        UserSearchPolicy.model_validate(
+            {
+                "area": {"names": ["Clementi"]},
+                "rent": {"max_monthly": 1500},
+                "hard_constraints": {"cooking_allowed": False},
+            }
+        )
+    )
+    try:
+        response = client.post(
+            "/api/chat",
+            json={
+                "session_id": "SESSION_NEGATED_COOKING",
+                "message": "A room near Clementi under S$1,500. I don't need cooking facilities.",
+            },
+        )
+    finally:
+        clear_stub_parser()
+
+    body = response.json()
+    assert body["policy"]["hard_constraints"]["cooking_allowed"] is False
+
+
+def test_area_aliases_still_expand_when_both_parsers_agree() -> None:
+    """Alias expansion is the one area override worth keeping - it broadens recall."""
+    use_stub_parser(
+        UserSearchPolicy.model_validate(
+            {"area": {"names": ["Clementi"]}, "rent": {"max_monthly": 1500}}
+        )
+    )
+    try:
+        response = client.post(
+            "/api/chat",
+            json={
+                "session_id": "SESSION_ALIAS_EXPANSION",
+                "message": "A room near Clementi under S$1,500",
+            },
+        )
+    finally:
+        clear_stub_parser()
+
+    names = response.json()["policy"]["area"]["names"]
+    assert "Clementi" in names
+    assert "West Coast" in names
+
+
+def test_deterministic_rent_direction_still_overrides_the_parser() -> None:
+    """The documented rent-direction protection must survive the narrowed merge."""
+    use_stub_parser(
+        UserSearchPolicy.model_validate(
+            {"area": {"names": ["Clementi"]}, "rent": {"min_monthly": 1400, "max_monthly": 1000}}
+        )
+    )
+    try:
+        response = client.post(
+            "/api/chat",
+            json={
+                "session_id": "SESSION_RENT_DIRECTION",
+                "message": "Clementi rooms above S$1,000 and under S$1,400",
+            },
+        )
+    finally:
+        clear_stub_parser()
+
+    rent = response.json()["policy"]["rent"]
+    assert rent["min_monthly"] == 1000
+    assert rent["max_monthly"] == 1400
+
+
+def test_activity_names_claude_as_the_parser() -> None:
+    use_stub_parser(UserSearchPolicy.model_validate({"area": {"names": ["Clementi"]}}))
+    try:
+        response = client.post(
+            "/api/chat",
+            json={"session_id": "SESSION_PROVENANCE", "message": "A room near Clementi"},
+        )
+    finally:
+        clear_stub_parser()
+
+    assert response.json()["activity"] == [
+        "Requirement parsed by Claude",
+        "Maximum budget requested",
+    ]
+
+
+def test_activity_reports_the_fallback_when_claude_is_unavailable() -> None:
+    use_stub_parser(error=LLMProviderError("provider is down"))
+    try:
+        response = client.post(
+            "/api/chat",
+            json={
+                "session_id": "SESSION_FALLBACK",
+                "message": "A room near Clementi under S$1,500",
+            },
+        )
+    finally:
+        clear_stub_parser()
+
+    body = response.json()
+    assert body["activity"][0] == "Requirement parsed by fallback (Claude unavailable)"
+    assert "Clementi" in body["policy"]["area"]["names"]
+    assert body["policy"]["rent"]["max_monthly"] == 1500
