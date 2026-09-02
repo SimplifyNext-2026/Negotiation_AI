@@ -1,5 +1,4 @@
 import json
-import os
 import sqlite3
 from collections.abc import Iterator, MutableMapping
 from contextlib import contextmanager
@@ -10,6 +9,7 @@ from typing import Any, Callable, Generic, TypeVar
 
 from pydantic import BaseModel
 
+from backend.app.config import settings
 from backend.app.domain.consent import ConsentRecord
 from backend.app.domain.contact import Contact
 from backend.app.domain.conversation import ConversationMessage
@@ -83,8 +83,7 @@ class SQLiteStore:
     )
 
     def __init__(self, database_path: str | Path | None = None) -> None:
-        default = Path(__file__).resolve().parents[3] / "data" / "negotiation_ai.sqlite3"
-        self.database_path = Path(database_path or os.getenv("DATABASE_PATH", default)).resolve()
+        self.database_path = Path(database_path or settings.database_path).resolve()
         self.state_lock = RLock()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self.initialize()
@@ -229,6 +228,61 @@ class SQLiteStore:
                 "DELETE FROM webhook_receipts WHERE key = ?",
                 (f"inbound:{message_id}",),
             )
+
+    def claim_webhook_delivery(
+        self, message_id: str, status: str, occurred_at: str | None
+    ) -> bool:
+        """Atomically reserve one exact provider delivery-status callback."""
+        key = self._delivery_receipt_key(message_id, status, occurred_at)
+        payload = {
+            "message_id": message_id,
+            "status": "PROCESSING",
+            "delivery_status": status,
+            "occurred_at": occurred_at,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "INSERT OR IGNORE INTO webhook_receipts (key, payload) VALUES (?, ?)",
+                (key, _json(payload)),
+            )
+        return cursor.rowcount == 1
+
+    def complete_webhook_delivery(
+        self,
+        message_id: str,
+        status: str,
+        occurred_at: str | None,
+        outcome: str,
+    ) -> None:
+        key = self._delivery_receipt_key(message_id, status, occurred_at)
+        payload = {
+            "message_id": message_id,
+            "status": outcome,
+            "delivery_status": status,
+            "occurred_at": occurred_at,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with self.connect() as connection:
+            connection.execute(
+                "UPDATE webhook_receipts SET payload = ? WHERE key = ?",
+                (_json(payload), key),
+            )
+
+    def release_webhook_delivery(
+        self, message_id: str, status: str, occurred_at: str | None
+    ) -> None:
+        with self.connect() as connection:
+            connection.execute(
+                "DELETE FROM webhook_receipts WHERE key = ?",
+                (self._delivery_receipt_key(message_id, status, occurred_at),),
+            )
+
+    @staticmethod
+    def _delivery_receipt_key(
+        message_id: str, status: str, occurred_at: str | None
+    ) -> str:
+        return f"delivery:{message_id}:{status}:{occurred_at or ''}"
 
 
 # EventBus intentionally remains process-local; only domain state is persisted.

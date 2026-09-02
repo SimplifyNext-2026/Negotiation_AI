@@ -215,7 +215,13 @@ export default function Page() {
   const scheduleListingRefresh = useCallback((listingId: string, eventType: DomainEventType) => {
     const pending = pendingRefreshes.current.get(listingId) ?? { facts: false, conversation: false };
     pending.facts ||= ["MESSAGE_RECEIVED", "FACT_EXTRACTED", "FOLLOW_UP_REQUIRED", "NEW_PHOTO_RECEIVED", "AVAILABILITY_CONFIRMED", "USER_REVIEW_REQUIRED"].includes(eventType);
-    pending.conversation ||= ["MESSAGE_SENT", "MESSAGE_RECEIVED", "FOLLOW_UP_REQUIRED"].includes(eventType);
+    pending.conversation ||= [
+      "MESSAGE_SENT",
+      "MESSAGE_SEND_FAILED",
+      "MESSAGE_DELIVERY_UPDATED",
+      "MESSAGE_RECEIVED",
+      "FOLLOW_UP_REQUIRED"
+    ].includes(eventType);
     pendingRefreshes.current.set(listingId, pending);
 
     const existingTimer = refreshTimers.current.get(listingId);

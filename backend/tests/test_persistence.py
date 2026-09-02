@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+import backend.app.config as config_module
+from backend.app.config import Settings
 from backend.app.domain.listing import ListingState
 from backend.app.domain.search_policy import UserSearchPolicy
 from backend.app.main import app
@@ -33,6 +35,21 @@ def test_schema_initializes_automatically(tmp_path: Path) -> None:
             )
         }
     assert set(SQLiteStore.TABLES) <= tables
+
+
+def test_database_path_loads_from_project_env(monkeypatch) -> None:
+    monkeypatch.delenv("DATABASE_PATH", raising=False)
+    monkeypatch.setattr(
+        config_module,
+        "dotenv_values",
+        lambda _path: {"DATABASE_PATH": "data/local/test-validation.sqlite3"},
+    )
+
+    loaded = Settings.from_env()
+
+    assert loaded.database_path == (
+        loaded.project_root / "data" / "local" / "test-validation.sqlite3"
+    ).resolve()
 
 
 def test_all_mvp_state_survives_store_reinstantiation(
