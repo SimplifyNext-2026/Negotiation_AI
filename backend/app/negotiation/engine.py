@@ -45,7 +45,8 @@ class NegotiationEngine:
             self.send(session, propose_action(session, context=build_context(session, self.store)))
             return session
 
-    def send(self, session: NegotiationSession, action: ProposedAction, strategy: str = STRATEGY_RULES):
+    def send(self, session: NegotiationSession, action: ProposedAction, strategy: str = STRATEGY_RULES,
+             clarification: str | None = None):
         if session.rounds >= session.max_rounds:
             session.status = Status.MAX_NEGOTIATION_ROUNDS
             session.reason = "Maximum negotiation rounds reached."
@@ -66,10 +67,11 @@ class NegotiationEngine:
             self.activity(session, f"Approval required: {reason}")
             self.save(session)
             return
-        self.activity(session, f"Guardrail passed. Sending ${action.rent:,} proposal...")
+        self.activity(session, "Requesting clarification of broker terms..." if clarification else
+                      f"Guardrail passed. Sending ${action.rent:,} proposal...")
         try:
             message = self.messaging.send_message(session.conversation_id, session.contact_id,
-                render_message(action, session.listing_name, initial=session.rounds == 0, round_number=session.rounds, voice=session.voice_variant))
+                clarification or render_message(action, session.listing_name, initial=session.rounds == 0, round_number=session.rounds, voice=session.voice_variant))
         except MessagingError as exc:
             session.status = Status.FAILED
             session.reason = str(exc)
@@ -80,6 +82,9 @@ class NegotiationEngine:
             if session.last_action is not None and session.last_action.rent == action.rent
             else 1
         )
+        if clarification:
+            # A question is not another refusal of our previous monetary offer.
+            session.repeated_offers = 0
         session.last_action = action
         session.pending_action = None
         session.reason = None
@@ -191,21 +196,26 @@ class NegotiationEngine:
                 return False
             context = build_context(session, self.store)
 
-        action, strategy = choose_action(session, session.last_offer, context, self.strategy)
+        clarification = session.last_offer.clarification_reason
+        if clarification:
+            action, strategy = session.last_action, STRATEGY_RULES
+        else:
+            action, strategy = choose_action(session, session.last_offer, context, self.strategy)
 
         with self.store.transaction():
             current = NegotiationSession.model_validate(self.store.negotiations[conversation_id])
             if current.status != Status.ACTIVE or current.rounds != session.rounds:
                 # Resolved or advanced while the decision was being made.
                 return False
-            if self._broker_will_not_move(current, action):
+            if not clarification and self._broker_will_not_move(current, action):
                 self.activity(current, f"Broker held at ${current.last_offer.rent:,} through two "
                     f"identical offers. Taking that as their final price.")
                 self._close_at(current, self._broker_terms(current, current.last_offer), strategy,
                     f"Settled at ${current.last_offer.rent:,}/month; subject to final paperwork.")
                 return True
-            self.activity(current, f"Generating counter: ${action.rent:,}")
-            self.send(current, action, strategy)
+            if not clarification:
+                self.activity(current, f"Generating counter: ${action.rent:,}")
+            self.send(current, action, strategy, clarification=clarification)
             return True
 
     def resolve(self, conversation_id: str, decision: str) -> NegotiationSession:

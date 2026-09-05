@@ -357,3 +357,82 @@ def test_regular_negotiation_chat_preserves_user_area_and_explains_no_matches():
     assert 'No broker conversations were started' in response.json()['reply']
     assert 'conversations are running' not in response.json()['reply']
     assert not store.negotiations
+
+
+@pytest.mark.parametrize('body,rent', [
+    ('The owner is agreeable to $3,000/month. Utilities are $80 per month.', 3000),
+    ('The owner is agreeable to SGD 3,000 per month.', 3000),
+])
+def test_deals_use_monthly_rent_not_fees(body, rent):
+    engine = runner()
+    session = engine.start('PARSING', 'P01', terms())
+    pending = store.pending_replies[session.conversation_id]
+    store.pending_replies[session.conversation_id] = dict(pending, body=body)
+    engine.advance(session.conversation_id)
+    assert store.deals[session.conversation_id]['rent'] == rent
+
+
+@pytest.mark.parametrize('body', [
+    'The owner is not OK at $3,000.',
+    'The owner is agreeable to $3,000 or $3,200 depending on the lease.',
+    'Utilities are $80 per month.',
+])
+def test_uncertain_reply_requests_clarification_and_resumes_after_restart(body):
+    engine = runner()
+    session = engine.start('PARSING', 'P01', terms())
+    pending = store.pending_replies[session.conversation_id]
+    store.pending_replies[session.conversation_id] = dict(pending, body=body)
+    # Persist the interpreted reply, then resume in a fresh engine/store.
+    engine._receive(session.conversation_id)
+    reopened = SQLiteStore(store.database_path)
+    restored = NegotiationEngine(SimulatedWhatsAppAdapter(reopened, response_delay_ms=0), reopened)
+    restored.advance(session.conversation_id)
+    saved = reopened.negotiations[session.conversation_id]
+    assert saved['status'] == 'WAITING_FOR_REPLY'
+    assert saved['repeated_offers'] == 0
+    assert session.conversation_id not in reopened.deals
+    outgoing = [m for m in reopened.messages['P01'] if m.direction.value == 'outbound']
+    assert outgoing[-1].body.startswith('Please clarify')
+    assert '$' not in outgoing[-1].body
+    # The clarification reply uses a distinct persisted message and resumes the loop.
+    pending = reopened.pending_replies[session.conversation_id]
+    reopened.pending_replies[session.conversation_id] = dict(pending,
+        body='The owner is agreeable to SGD 3,000/month.')
+    restored.advance(session.conversation_id)
+    assert reopened.deals[session.conversation_id]['rent'] == 3000
+
+
+def test_repeated_uncertainty_is_bounded_and_never_becomes_a_deal():
+    engine = runner()
+    session = engine.start('PARSING', 'P01', terms(), max_rounds=3)
+    for _ in range(3):
+        pending = store.pending_replies[session.conversation_id]
+        store.pending_replies[session.conversation_id] = dict(pending, body='Maybe. Let me check.')
+        engine.advance(session.conversation_id)
+    assert store.negotiations[session.conversation_id]['status'] == 'MAX_NEGOTIATION_ROUNDS'
+    assert session.conversation_id not in store.deals
+    assert not engine.advance(session.conversation_id)
+
+
+def test_uncertainty_does_not_consult_the_strategy():
+    class UnexpectedStrategy:
+        def propose(self, *args):
+            pytest.fail('Uncertain terms must be clarified before consulting the strategy')
+
+    engine = NegotiationEngine(SimulatedWhatsAppAdapter(response_delay_ms=0), strategy=UnexpectedStrategy())
+    session = engine.start('PARSING', 'P01', terms())
+    pending = store.pending_replies[session.conversation_id]
+    store.pending_replies[session.conversation_id] = dict(pending, body='Rent $3,000 or $3,200.')
+    engine.advance(session.conversation_id)
+    assert store.negotiations[session.conversation_id]['status'] == 'WAITING_FOR_REPLY'
+
+
+@pytest.mark.parametrize('listing_id', ['P01', 'P02', 'P03', 'P04'])
+def test_simulator_answers_clarification_with_usable_terms(listing_id):
+    from backend.app.negotiation.offer_interpreter import interpret_offer
+
+    reply = BrokerSimulator().reply(listing_id, 'Please clarify the monthly rent and terms.', 2)
+    offer = interpret_offer(reply)
+    assert offer.rent is not None
+    assert offer.clarification_reason is None
+    assert not offer.agreed

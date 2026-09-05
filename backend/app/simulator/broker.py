@@ -101,6 +101,16 @@ class BrokerSimulator:
             # Synthetic demo answer: never infer an actual fee from the rent.
             return "Utilities are around $80 per month for this room. Billed by actual usage, so that's an estimate."
         scenario = scenario or self.scenarios.get(listing_id)
+        if message.startswith("Please clarify") and scenario:
+            # Clarification is a question, not a new monetary proposal. State a
+            # complete standing offer so the normal negotiation loop can resume.
+            rules = scenario.rules
+            condition = f"for a {rules.get('short_lease_months', 12)}-month lease"
+            if rules.get('move_in'):
+                condition += f" with move-in {rules['move_in']}"
+            rent = next(rules[key] for key in ('asking_rent', 'counter_rent', 'short_lease_rent', 'minimum_rent')
+                        if key in rules)
+            return render_reply(scenario, "counter", rent, rounds, condition)
         rent = offered_rent(message)
         if scenario is None or rent is None:
             return "Thanks for your enquiry. The unit is available. What monthly rent would you like to propose?"

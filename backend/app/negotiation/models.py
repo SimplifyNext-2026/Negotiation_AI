@@ -44,6 +44,7 @@ class Offer(BaseModel):
     move_in: str | None = None
     agreed: bool = False
     rejected: bool = False
+    clarification_reason: str | None = None
 
 
 class SiblingNegotiation(BaseModel):
