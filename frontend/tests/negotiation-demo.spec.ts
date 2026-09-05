@@ -39,7 +39,7 @@ test("offline broker loop, approvals, ranked deals, reload and reset", async ({ 
   }
   await expect.poll(async () => {
     const snapshot = await (await request.get(`http://127.0.0.1:8000/api/negotiations/sessions/${sessionId}`)).json();
-    return snapshot.conversations.every((s: { status: string }) => s.status !== "WAITING_FOR_REPLY");
+    return snapshot.conversations.every((s: { status: string }) => !["WAITING_FOR_REPLY", "ACTIVE"].includes(s.status));
   }, { timeout: 20000 }).toBe(true);
   const snapshot = await (await request.get(`http://127.0.0.1:8000/api/negotiations/sessions/${sessionId}`)).json();
   expect(snapshot.conversations.map((s: { listing_id: string }) => s.listing_id).sort()).toEqual(shortlist.map(s => s.listing_id).sort());
@@ -49,17 +49,46 @@ test("offline broker loop, approvals, ranked deals, reload and reset", async ({ 
   await page.reload();
   await expect(conversations).toHaveCount(5);
   for (const listing of shortlist) await expect(conversations.filter({ hasText: listing.title })).toHaveCount(1);
-  // Resolve the actual shortlist's lease/date requests, rather than fixed sample agents.
-  for (const session of snapshot.conversations) {
-    if (session.status !== "USER_ESCALATION") continue;
-    const conversation = page.getByRole("article", { name: `Conversation with ${session.broker_name}`, exact: true });
-    const allow = conversation.getByRole("button", { name: /^Allow / }).first();
-    await allow.click();
-    await expect(conversation.locator(".negotiationStatus")).not.toContainText("WAITING FOR REPLY", { timeout: 20000 });
+  // Approval pauses are unfinished; resolve every condition before showing final results.
+  if (snapshot.conversations.some((s: { status: string }) => s.status === "USER_ESCALATION")) {
+    await expect(page.getByRole("region", { name: "Comparison progress", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Final listing comparison", exact: true })).toHaveCount(0);
   }
+  for (let pass = 0; pass < 10; pass++) {
+    const latest = await (await request.get(`http://127.0.0.1:8000/api/negotiations/sessions/${sessionId}`)).json();
+    if (latest.comparison.complete) break;
+    for (const session of latest.conversations) {
+      if (session.status !== "USER_ESCALATION") continue;
+      const conversation = page.getByRole("article", { name: `Conversation with ${session.broker_name}`, exact: true });
+      const allow = conversation.getByRole("button", { name: /^Allow / }).first();
+      if (await allow.count()) await allow.click();
+      else await conversation.getByRole("button", { name: "Reject condition" }).click();
+    }
+    await expect.poll(async () => {
+      const updated = await (await request.get(`http://127.0.0.1:8000/api/negotiations/sessions/${sessionId}`)).json();
+      return updated.conversations.every((s: { status: string }) => !["ACTIVE", "WAITING_FOR_REPLY"].includes(s.status));
+    }, { timeout: 20000 }).toBe(true);
+  }
+  const comparison = page.getByRole("region", { name: "Final listing comparison", exact: true });
+  await expect(comparison).toBeVisible();
+  await expect(comparison.getByRole("heading", { name: "Compare all 5 listings" })).toBeVisible();
+  await expect(comparison.locator("tbody tr")).toHaveCount(5);
+  for (const listing of shortlist) await expect(comparison.getByRole("rowheader").filter({ hasText: listing.title })).toHaveCount(1);
+  await expect(comparison.getByRole("columnheader", { name: "Total / month" })).toBeVisible();
+  await expect(comparison).toContainText("Unknown utilities never count as zero");
+  await comparison.screenshot({ path: test.info().outputPath("comparison-desktop.png") });
+  await page.reload();
+  await expect(comparison.locator("tbody tr")).toHaveCount(5);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await comparison.screenshot({ path: test.info().outputPath("comparison-mobile.png") });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await input.fill("Jurong East under $3500");
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByLabel("Chat transcript")).toContainText("Jurong");
+  // Search changes do not replace the five listings that were actually negotiated.
+  await expect(comparison.locator("tbody tr")).toHaveCount(5);
+  for (const listing of shortlist) await expect(comparison).toContainText(listing.title);
   await expect(page.getByRole("button", { name: "Run negotiation demo" })).toBeEnabled();
   await page.getByRole("button", { name: "Run negotiation demo" }).click();
   const nextMatches = await (await request.get(`http://127.0.0.1:8000/api/listings?session_id=${sessionId}`)).json();

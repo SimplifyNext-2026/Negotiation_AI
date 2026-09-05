@@ -40,7 +40,7 @@ class NegotiationEngine:
             contact = self.store.contacts[listing_id]
             session = NegotiationSession(conversation_id=f"CONV_{uuid4().hex}", session_id=session_id,
                 listing_id=listing_id, contact_id=contact.contact_id, broker_name=contact.name,
-                listing_name=listing.title, terms=terms, max_rounds=max_rounds,
+                listing_name=listing.title, terms=terms, original_terms=terms.model_copy(deep=True), max_rounds=max_rounds,
                 voice_variant=sum(s["session_id"] == session_id for s in self.store.negotiations.values()) % 5)
             self.send(session, propose_action(session, context=build_context(session, self.store)))
             return session

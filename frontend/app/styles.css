@@ -816,3 +816,46 @@ button:focus-visible,
 .connectionBanner { margin: 16px 0; padding: 16px; border: 1px solid #d7a660; border-radius: 12px; background: #fff3d4; }
 .connectionBanner p { margin-top: 0; }
 .connectionBanner button { padding: 10px 16px; border-radius: 8px; cursor: pointer; }
+
+.comparisonProgress, .dealComparison { margin: 20px 0; padding: 20px; border: 1px solid #bfd6ce; border-radius: 12px; background: #fff; min-width: 0; }
+.comparisonProgress h3, .dealComparison h3 { margin: 0; }
+.comparisonProgress p, .dealComparison p { line-height: 1.55; }
+.dealComparison header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.dealComparison .comparisonEyebrow { margin: 0 0 6px; color: #17644f; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.comparisonCaveat { color: #526359; font-size: 13px; }
+.comparisonScroll { max-width: 100%; overflow-x: auto; border: 1px solid #d4e2db; border-radius: 8px; }
+.comparisonScroll:focus-visible { outline: 3px solid #307ddd; outline-offset: 3px; }
+.comparisonTable { width: 100%; min-width: 1100px; table-layout: fixed; border-collapse: collapse; font-size: 13px; text-align: left; }
+.comparisonTable caption { padding: 12px; text-align: left; color: #526359; }
+.comparisonTable th, .comparisonTable td { padding: 12px; vertical-align: top; border-top: 1px solid #d4e2db; line-height: 1.5; overflow-wrap: anywhere; }
+.comparisonTable thead { background: #e4f0eb; }
+.comparisonTable tbody th { font-weight: 400; }
+.comparisonTable thead th:nth-child(1) { width: 14%; }
+.comparisonTable thead th:nth-child(2) { width: 9%; }
+.comparisonTable thead th:nth-child(3) { width: 10%; }
+.comparisonTable thead th:nth-child(4) { width: 10%; }
+.comparisonTable thead th:nth-child(5) { width: 10%; }
+.comparisonTable thead th:nth-child(6) { width: 13%; }
+.comparisonTable thead th:nth-child(7) { width: 17%; }
+.comparisonTable thead th:nth-child(8) { width: 17%; }
+.comparisonTable tbody tr:nth-child(even) { background: #f8fbf9; }
+.comparisonTable strong, .comparisonTable small { display: block; }
+.comparisonTable small { margin-top: 6px; color: #526359; }
+.comparisonTable ul { padding-left: 16px; margin: 0; }
+.comparisonTable li + li { margin-top: 8px; }
+.comparisonRank { display: inline-block; color: #17644f; font-weight: 700; margin-bottom: 8px; }
+.comparisonOutcome { display: inline-block; border-radius: 6px; padding: 4px 8px; margin-top: 8px; background: #f0eee8; font-size: 12px; }
+.comparisonOutcome.DEAL_FOUND { color: #126645; background: #daf1e3; }
+@media (max-width: 600px) { .comparisonProgress, .dealComparison { padding: 12px; } }
+@media (max-width: 1000px) {
+  .comparisonScroll { overflow: visible; border: 0; }
+  .comparisonTable { display: block; min-width: 0; }
+  .comparisonTable caption { display: block; padding: 12px 0; }
+  .comparisonTable thead { display: none; }
+  .comparisonTable tbody { display: block; }
+  .comparisonTable tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; border: 1px solid #d4e2db; border-radius: 8px; overflow: hidden; }
+  .comparisonTable tbody th { grid-column: 1 / -1; background: #e4f0eb; border: 0; }
+  .comparisonTable td { min-width: 0; }
+  .comparisonTable td:nth-child(n+6) { grid-column: 1 / -1; }
+  .comparisonTable td::before { display: block; content: attr(data-label); font-weight: 700; margin-bottom: 8px; color: #455f54; }
+}

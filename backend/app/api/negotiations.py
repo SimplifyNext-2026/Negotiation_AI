@@ -1,9 +1,9 @@
 from typing import Literal
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 from backend.app.adapters.messaging.factory import build_messaging_adapter
 from backend.app.config import settings
-from backend.app.negotiation.comparator import rank_deals
+from backend.app.negotiation.comparator import build_comparison
 from backend.app.api.dependencies import get_negotiation_agent
 from backend.app.negotiation.engine import NegotiationEngine
 from backend.app.negotiation.models import NegotiationTerms
@@ -44,6 +44,7 @@ def _start_from_chat(session_id: str, message: str, *, requirement_agent=None) -
     runner = engine()
     for listing in result['listings'][:5]:
         runner.start(session_id, listing.listing_id, listing_terms(terms, listing.monthly_rent, message), settings.max_negotiation_rounds)
+    store.negotiation_shortlists[session_id] = {'listing_ids': [listing.listing_id for listing in result['listings'][:5]]}
     result['activity'] = [*result['activity'], "Broker conversations started in demo mode."]
     result['reply'] += "\n\nSimulated broker negotiations are running. Open the conversation panel for progress and approvals."
     return result
@@ -73,9 +74,11 @@ def start_shortlist(request: ShortlistStartRequest):
         terms = parse_negotiation_terms("negotiate", policy.rent.max_monthly,
             lease_months=policy.lease_duration_months, move_in=policy.move_in_date)
         runner = engine()
-        return [runner.start(request.session_id, listing.listing_id,
+        sessions = [runner.start(request.session_id, listing.listing_id,
             listing_terms(terms, listing.monthly_rent), settings.max_negotiation_rounds)
             for listing in shortlist]
+        store.negotiation_shortlists[request.session_id] = {'listing_ids': request.listing_ids}
+        return sessions
 
 
 @router.post('/start')
@@ -94,20 +97,35 @@ class StructuredStartRequest(BaseModel):
 
 @router.post('/sessions')
 def start_sessions(request: StructuredStartRequest):
-    with store.state_lock:
+    with store.transaction():
         if any(listing_id not in store.listings for listing_id in request.listing_ids):
             raise HTTPException(status_code=404, detail="Listing not found")
-        return [engine().start(request.session_id, listing_id, request.terms, settings.max_negotiation_rounds)
+        sessions = [engine().start(request.session_id, listing_id, request.terms, settings.max_negotiation_rounds)
                 for listing_id in request.listing_ids]
+        store.negotiation_shortlists[request.session_id] = {'listing_ids': list(dict.fromkeys(request.listing_ids))}
+        return sessions
 
 
 @router.get('/sessions/{session_id}')
-def status(session_id: str):
+def status(session_id: str, listing_ids: list[str] | None = Query(default=None)):
     # Keep polling snapshots consistent with concurrent worker updates and reset.
     with store.state_lock:
         sessions = [s for s in store.negotiations.values() if s['session_id'] == session_id]
+        if listing_ids is None:
+            listing_ids = store.negotiation_shortlists.get(session_id, {}).get('listing_ids')
+        selected = sessions if listing_ids is None else [s for s in sessions if s['listing_id'] in listing_ids]
+        deals = {s['conversation_id']: store.deals[s['conversation_id']] for s in selected
+                 if s['conversation_id'] in store.deals}
+        comparison = build_comparison(selected, deals=deals, listings=store.listings,
+                                      facts=store.facts, raw_rows=store.raw_rows)
+        # A partially started shortlist must not be presented as complete.
+        if listing_ids and len(selected) != len(set(listing_ids)):
+            comparison['complete'] = False
+            comparison['total_count'] = len(set(listing_ids))
         return {"conversations": sessions,
-            "deals": rank_deals([d for d in store.deals.values() if d['session_id'] == session_id]),
+            "deals": [dict(deals[row['conversation_id']], rank=rank)
+                      for rank, row in enumerate((r for r in comparison['rows'] if r['status'] == 'DEAL_FOUND' and r['conversation_id'] in deals), 1)],
+            "comparison": comparison,
             "activity": sorted([a for a in store.agent_actions.values() if a['session_id'] == session_id], key=lambda a: a["timestamp"])[-60:]}
 
 

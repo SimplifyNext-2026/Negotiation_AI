@@ -79,7 +79,7 @@ class SQLiteStore:
         "imports", "listings", "contacts", "consents", "facts", "outreach",
         "messages", "raw_rows", "validation_errors", "search_policies",
         "negotiations", "offers", "agent_actions", "guardrail_decisions", "deals",
-        "broker_states", "pending_replies", "utility_followups",
+        "broker_states", "pending_replies", "utility_followups", "negotiation_shortlists",
     )
 
     def __init__(self, database_path: str | Path | None = None) -> None:
@@ -138,7 +138,7 @@ class SQLiteStore:
         self._raw_rows = SQLiteMapping(self, "raw_rows", dict)
         self._search_policies = SQLiteMapping(self, "search_policies", UserSearchPolicy.model_validate)
 
-        for table in ("negotiations", "offers", "agent_actions", "guardrail_decisions", "deals", "broker_states", "pending_replies", "utility_followups"):
+        for table in ("negotiations", "offers", "agent_actions", "guardrail_decisions", "deals", "broker_states", "pending_replies", "utility_followups", "negotiation_shortlists"):
             setattr(self, table, SQLiteMapping(self, table, dict))
 
     def reconfigure(self, database_path: str | Path) -> None:

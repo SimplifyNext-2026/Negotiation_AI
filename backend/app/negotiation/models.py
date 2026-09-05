@@ -94,6 +94,7 @@ class NegotiationSession(BaseModel):
     voice_variant: int = Field(default=0, ge=0, le=4)
     listing_name: str
     terms: NegotiationTerms
+    original_terms: NegotiationTerms | None = None
     status: NegotiationStatus = NegotiationStatus.ACTIVE
     rounds: int = 0
     max_rounds: int = Field(default=5, ge=1, le=50)

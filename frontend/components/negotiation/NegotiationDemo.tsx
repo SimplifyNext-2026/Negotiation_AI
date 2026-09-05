@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ListingCard, ConversationMessage } from "../../services/types";
 import { apiFetch } from "../../services/transport";
 import { openEventStream } from "../../services/events";
+import { DealComparison, type Comparison } from "./DealComparison";
 
 type Action = { rent: number; lease_months: number; move_in: string | null };
 type Session = {
@@ -13,6 +14,7 @@ type Session = {
 };
 type Snapshot = {
   conversations: Session[];
+  comparison?: Comparison;
   deals: Array<Action & { rank: number; listing_name: string; listing_id: string }>;
   activity: Array<{ conversation_id: string; text: string; timestamp: string }>;
 };
@@ -46,6 +48,8 @@ export function NegotiationDemo({ sessionId, listings, available = true }: {
   const [error, setError] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const shortlist = listings.slice(0, 5);
+  const shortlistKey = shortlist.map(listing => listing.listing_id).join(",");
   const refresh = useCallback(async () => {
     const result = await api<Snapshot>(`/sessions/${encodeURIComponent(sessionId)}`);
     const entries = await Promise.all(result.conversations.map(async (s) => [s.conversation_id,
@@ -73,12 +77,11 @@ export function NegotiationDemo({ sessionId, listings, available = true }: {
     return () => { current = false; clearInterval(timer); stream.close(); };
   }, [refresh]);
 
-  const shortlist = listings.slice(0, 5);
   const currentIds = new Set(shortlist.map(listing => listing.listing_id));
-  const conversations = snapshot.conversations.filter(conversation => currentIds.has(conversation.listing_id))
+  const comparedIds = snapshot.comparison?.rows.length ? new Set(snapshot.comparison.rows.map(row => row.listing_id)) : currentIds;
+  const conversations = snapshot.conversations.filter(conversation => comparedIds.has(conversation.listing_id))
     .sort((a, b) => shortlist.findIndex(listing => listing.listing_id === a.listing_id) - shortlist.findIndex(listing => listing.listing_id === b.listing_id));
   const allStarted = shortlist.length > 0 && shortlist.every(listing => conversations.some(conversation => conversation.listing_id === listing.listing_id));
-  const shortlistKey = shortlist.map(listing => listing.listing_id).join(",");
   useEffect(() => { setNotice(null); setError(null); }, [shortlistKey]);
 
   async function start() {
@@ -109,6 +112,8 @@ export function NegotiationDemo({ sessionId, listings, available = true }: {
     {shortlist.length === 0 ? <p className="demoPrompt">Find listings in chat first, then negotiate your top five choices here.</p> : <div className="demoPrompt"><p>Your top {shortlist.length} chat choices. Opening offers start around 10% below asking, within your budget. Lease and move-in changes need your approval.</p><ol>{shortlist.map(listing => <li key={listing.listing_id}>{listing.title} · S${listing.monthly_rent.toLocaleString()}/month</li>)}</ol></div>}
     {error || connectionError ? <p role="alert">{error ?? connectionError}</p> : null}
     {notice ? <p role="status">{notice}</p> : null}
+    {conversations.length > 0 && snapshot.comparison
+      ? <DealComparison comparison={snapshot.comparison} /> : null}
     <div className="brokerGrid">
       {conversations.map((conversation) => <article className="brokerConversation" key={conversation.conversation_id} aria-label={`Conversation with ${conversation.broker_name}`}>
         <header><h3>{conversation.broker_name} · Listing Agent</h3><p>{conversation.listing_name}</p><small>Simulated WhatsApp Conversation</small></header>
@@ -137,9 +142,6 @@ export function NegotiationDemo({ sessionId, listings, available = true }: {
       </article>)}
     </div>
     {conversations.length > 0 ? <div className="negotiationSummary">
-      <section aria-label="Ranked deals"><h3>Ranked deals</h3><p>Non-binding opportunities, ranked by rent then MRT distance.</p>
-        {snapshot.deals.filter(deal => currentIds.has(deal.listing_id)).length === 0 ? <p>No confirmed opportunities yet.</p> : <ol>{snapshot.deals.filter(deal => currentIds.has(deal.listing_id)).map((d) => <li key={d.rank}>{d.listing_name} — <strong>${d.rent.toLocaleString()}/month</strong> · {d.lease_months} months{d.move_in ? ` · Move-in ${d.move_in}` : ""}</li>)}</ol>}
-      </section>
       <section aria-label="Negotiation agent activity"><h3>Live agent activity</h3><ol className="negotiationActivity">{snapshot.activity.filter(action => conversations.some(conversation => conversation.conversation_id === action.conversation_id)).slice(-12).map((a, i) => <li key={`${a.timestamp}-${i}`}>{snapshot.conversations.find(c => c.conversation_id === a.conversation_id)?.broker_name}: {a.text}</li>)}</ol></section>
     </div> : null}
   </section>;
