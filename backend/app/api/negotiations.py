@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from backend.app.adapters.messaging.factory import build_messaging_adapter
 from backend.app.config import settings
 from backend.app.negotiation.comparator import rank_deals
+from backend.app.api.dependencies import get_negotiation_agent
 from backend.app.negotiation.engine import NegotiationEngine
 from backend.app.negotiation.models import NegotiationTerms
 from backend.app.negotiation.requirements import has_explicit_offer, parse_negotiation_terms
@@ -14,7 +15,7 @@ router = APIRouter(prefix="/api/negotiations", tags=["negotiations"])
 
 
 def engine() -> NegotiationEngine:
-    return NegotiationEngine(build_messaging_adapter(settings))
+    return NegotiationEngine(build_messaging_adapter(settings), strategy=get_negotiation_agent())
 
 
 class StartRequest(BaseModel):

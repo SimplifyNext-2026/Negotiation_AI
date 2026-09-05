@@ -3,7 +3,12 @@ from typing import Any, TypeVar
 from pydantic import BaseModel, ValidationError
 
 from backend.app.adapters.llm.base import LLMProvider, LLMProviderError
-from backend.app.adapters.llm.prompts import SEARCH_POLICY_PROMPT, SYSTEM_PROMPT
+from backend.app.adapters.llm.prompts import (
+    NEGOTIATION_PROMPT,
+    SEARCH_POLICY_PROMPT,
+    SYSTEM_PROMPT,
+)
+from backend.app.domain.negotiation import NegotiationMove
 from backend.app.domain.policy import UserPolicy
 from backend.app.domain.search_policy import UserSearchPolicy
 
@@ -44,6 +49,9 @@ class AnthropicLLMProvider(LLMProvider):
 
     def parse_search_policy(self, text: str) -> UserSearchPolicy:
         return self._parse_policy(text, UserSearchPolicy, SEARCH_POLICY_PROMPT)
+
+    def propose_negotiation(self, briefing: str) -> NegotiationMove:
+        return self._parse_policy(briefing, NegotiationMove, NEGOTIATION_PROMPT)
 
     def _parse_policy(
         self,

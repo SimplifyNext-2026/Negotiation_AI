@@ -52,7 +52,19 @@ Requirement parser → Property search/filter/ranker → NegotiationSession
 
 Broker behavior is derived from each selected listing in `backend/app/simulator/broker.py`; `backend/data/brokers.json` supplies explicit test scenarios. The engine never reads scenario configuration. A persisted queue holds replies until their configured due time; no request sleeps waiting for a broker. A single local worker advances waiting sessions. There is no external messaging API, inbound callback endpoint, or provider delivery tracking.
 
-SQLite stores conversations/messages, interpreted offers, negotiation sessions, actions, guardrail decisions, deals, broker round state, and pending replies. A transaction commits each negotiation step. Restarting against the same database resumes waiting conversations and preserves approval pauses. SSE events drive live activity; the UI also refreshes persisted snapshots to recover after disconnection.
+SQLite stores conversations/messages, interpreted offers, negotiation sessions, actions, guardrail decisions, deals, broker round state, and pending replies. Taking in a broker reply and sending the counter it prompts are two transactions, because choosing the counter may call a language model and a transaction holds a process-wide lock for its whole body. Between the two the session sits in `ACTIVE`, meaning the reply is understood and the counter is still owed; the worker picks that up on its next tick, so a crash in the gap resumes rather than stalling. Every other negotiation step is one transaction. Restarting against the same database resumes waiting conversations and preserves approval pauses. SSE events drive live activity; the UI also refreshes persisted snapshots to recover after disconnection.
+
+### Who chooses the counteroffer
+
+With `ANTHROPIC_API_KEY` set, Claude picks each counterproposal. It is briefed with the rent ceiling, the authority the user granted, the broker's latest position, the confirmed facts about the room, the thread so far, and the prices the user's other negotiations have secured. That last item is the leverage a rule cannot use: five listings are negotiated at once, and a cheaper price already agreed elsewhere is a reason to concede less here.
+
+The same rent is never proposed more than twice. A broker who has refused a price twice has answered the question, so instead of spending the remaining rounds repeating it, the agent takes their standing price as final. That settlement is a proposal like any other: it passes `validate_action`, so a final price above the user's ceiling pauses for approval rather than closing a deal.
+
+Claude proposes; it does not decide. Every proposal goes through the same `validate_action` guardrail as before, so an offer above the ceiling, or one that changes lease or move-in without authority, pauses for user approval instead of being sent. Each guardrail row records which strategy produced the action.
+
+Without an API key, or if a call fails, the deterministic counter in `negotiation/agent.py` takes over and the demo runs offline exactly as before. Opening offers are always deterministic; only counters consult a model.
+
+Counters sit inside the negotiation loop, where latency is visible, so they use `ANTHROPIC_STRATEGY_MODEL` (Haiku by default) rather than the model used for requirement parsing. The worker advances conversations on a thread pool: the shortlist is negotiated in parallel, so one round costs one model call's wait rather than one per listing. `run_worker` hands each tick to a thread so a decision never blocks the event loop serving HTTP.
 
 The pre-existing repository implemented search, outreach and fact extraction, with negotiation permissions modeled but no executable negotiation agent, guardrails, state machine or comparator. This refactor preserves those existing workflows and adds the missing channel-independent negotiation modules under `backend/app/negotiation/`. Requirement parsing gained support for the `2BR` abbreviation. No simulator-specific decision branch was added to the agent.
 

@@ -15,6 +15,9 @@ class Settings(BaseModel):
     max_negotiation_rounds: int = Field(default=5, ge=1, le=50)
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-sonnet-5"
+    # Choosing a number inside fixed constraints is a small structured call,
+    # and it sits in the negotiation loop where latency is visible.
+    anthropic_strategy_model: str = "claude-haiku-4-5-20251001"
     anthropic_max_tokens: int = 4096
     mock_listings_path: Path = project_root / "backend" / "data" / "listings.json"
 
@@ -48,6 +51,10 @@ class Settings(BaseModel):
             anthropic_api_key=configured("ANTHROPIC_API_KEY"),
             anthropic_model=configured("ANTHROPIC_MODEL", "claude-sonnet-5")
             or "claude-sonnet-5",
+            anthropic_strategy_model=configured(
+                "ANTHROPIC_STRATEGY_MODEL", "claude-haiku-4-5-20251001"
+            )
+            or "claude-haiku-4-5-20251001",
             anthropic_max_tokens=int(
                 configured("ANTHROPIC_MAX_TOKENS", "4096") or "4096"
             ),

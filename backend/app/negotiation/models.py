@@ -99,4 +99,7 @@ class NegotiationSession(BaseModel):
     last_action: ProposedAction | None = None
     pending_action: ProposedAction | None = None
     last_offer: Offer | None = None
+    # How many times running the current last_action.rent has been sent. Asking
+    # a third time tells the tenant nothing the second answer did not.
+    repeated_offers: int = 0
     reason: str | None = None

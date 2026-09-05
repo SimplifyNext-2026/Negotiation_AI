@@ -121,6 +121,7 @@ export function NegotiationDemo({ sessionId, listings, available = true }: {
           </div>)}
         </div>
         {conversation.status === "WAITING_FOR_REPLY" ? <p className="brokerWaiting" role="status">● Broker is typing...</p> : null}
+        {conversation.status === "ACTIVE" && conversation.rounds > 0 ? <p className="brokerWaiting" role="status">● Agent is deciding the counteroffer...</p> : null}
         {conversation.status === "USER_ESCALATION" ? <div className="approvalCard">
           <h4>⚠ Approval Required</h4><p>{conversation.reason}</p>
           <div className="approvalActions">
