@@ -192,6 +192,7 @@ export type LivingConditionFact = {
   confidence: number;
   verified_at: string;
   needs_follow_up: boolean;
+  auto_follow_up_pending?: boolean;
 };
 
 export type ConversationMessage = {

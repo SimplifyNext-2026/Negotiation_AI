@@ -81,7 +81,7 @@ def test_prepared_follow_up_uses_normalized_conversation_contract() -> None:
         json={
             "listing_id": "CSV_002",
             "message_id": "MSG_NEEDS_FOLLOW_UP",
-            "text": "Utilities are separate.",
+            "text": "Visitors depend on approval.",
         },
     ).status_code == 200
 

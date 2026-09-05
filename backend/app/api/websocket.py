@@ -29,7 +29,17 @@ async def event_stream(request: Request):
         finally:
             event_bus.unsubscribe(subscription)
 
-    return StreamingResponse(events(), media_type="text/event-stream")
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        # The dev server proxies /api to this app and compresses anything it can,
+        # which buffers the stream and stalls realtime updates in the browser.
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Content-Encoding": "identity",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 def _format_event(event_type: str, payload: dict) -> str:

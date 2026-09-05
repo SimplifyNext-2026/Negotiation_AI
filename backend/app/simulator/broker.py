@@ -97,6 +97,9 @@ class BrokerSimulator:
         return self.scenarios.get(listing.listing_id) or scenario_for_listing(listing, name)
 
     def reply(self, listing_id: str, message: str, rounds: int, *, scenario: BrokerScenario | None = None) -> str:
+        if "estimated monthly utility amount" in message.casefold():
+            # Synthetic demo answer: never infer an actual fee from the rent.
+            return "Utilities are around $80 per month for this room. Billed by actual usage, so that's an estimate."
         scenario = scenario or self.scenarios.get(listing_id)
         rent = offered_rent(message)
         if scenario is None or rent is None:

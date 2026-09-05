@@ -93,7 +93,7 @@ def test_complete_seeded_demo_flow_updates_facts_conversation_and_card(
 
     assert replies.status_code == 200
     assert replies.json()["applied"] == ["CSV_001", "CSV_002", "CSV_003"]
-    assert replies.json()["follow_up_required"] == ["CSV_002", "CSV_003"]
+    assert replies.json()["follow_up_required"] == ["CSV_003"]
 
     facts = client.get("/api/listings/CSV_001/facts").json()
     assert {fact["field"] for fact in facts} >= {

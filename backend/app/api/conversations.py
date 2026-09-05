@@ -64,7 +64,7 @@ def create_follow_up(listing_id: str, request: FollowUpRequest) -> FollowUpRespo
     follow_up_messages = [
         message
         for fact in store.facts.get(listing_id, [])
-        if fact.needs_follow_up
+        if fact.needs_follow_up and not fact.auto_follow_up_pending
         for message in [build_follow_up(fact)]
         if message
     ]

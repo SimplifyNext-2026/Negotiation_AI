@@ -104,8 +104,9 @@ export async function fetchListingFacts(listingId: string): Promise<LivingCondit
   return response.json();
 }
 
-export async function fetchListingCard(listingId: string): Promise<ListingCard> {
-  const response = await apiFetch(`/api/listings/${listingId}`);
+export async function fetchListingCard(listingId: string, sessionId?: string): Promise<ListingCard> {
+  const query = sessionId ? `?${new URLSearchParams({ session_id: sessionId })}` : "";
+  const response = await apiFetch(`/api/listings/${listingId}${query}`);
   if (!response.ok) {
     throw new Error(await responseError(response, "Listing could not be refreshed"));
   }

@@ -77,6 +77,6 @@ def test_demo_reset_can_optionally_apply_seeded_replies(monkeypatch) -> None:
     body = response.json()
     assert body["import_summary"]["listing_count"] == 50
     assert body["demo_replies"]["applied"] == ["CSV_001", "CSV_002", "CSV_003"]
-    assert body["demo_replies"]["follow_up_required"] == ["CSV_002", "CSV_003"]
+    assert body["demo_replies"]["follow_up_required"] == ["CSV_003"]
     assert len(store.messages) == 3
     assert len(store.facts) == 3

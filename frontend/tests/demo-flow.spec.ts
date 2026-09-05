@@ -34,7 +34,7 @@ test.describe("seeded end-to-end demo path", () => {
     await expect(listingCard).toContainText("Contact: Waiting for reply");
 
     await page.getByRole("button", { name: "Apply demo replies" }).click();
-    await expect(page.getByText("3 replies applied; 2 need follow-up; 0 skipped")).toBeVisible();
+    await expect(page.getByText("3 replies applied; 1 need follow-up; 0 skipped")).toBeVisible();
     const completeFilter = page.getByRole("button", { name: "Information complete" });
     await completeFilter.click();
     await expect(completeFilter).toHaveAttribute("aria-pressed", "true");
@@ -72,7 +72,7 @@ test.describe("seeded end-to-end demo path", () => {
     );
 
     await page.getByRole("button", { name: "Apply demo replies" }).click();
-    await expect(page.getByText("3 replies applied; 2 need follow-up; 0 skipped")).toBeVisible();
+    await expect(page.getByText("3 replies applied; 1 need follow-up; 0 skipped")).toBeVisible();
     const completeFilter = page.getByRole("button", { name: "Information complete" });
     await completeFilter.click();
     await expect(page.getByRole("article", { name: /Clementi Common Room/ })).toContainText(
@@ -91,7 +91,7 @@ test.describe("seeded end-to-end demo path", () => {
       "Tell me your preferred area, monthly budget, and living requirements."
     );
     await expect(transcript).not.toContainText(request);
-    await expect(page.getByText("3 replies applied; 2 need follow-up; 0 skipped")).toHaveCount(0);
+    await expect(page.getByText("3 replies applied; 1 need follow-up; 0 skipped")).toHaveCount(0);
 
     const resetCard = page.getByRole("article", { name: /Clementi Common Room/ });
     await expect(resetCard).toContainText("Contact: Validated");

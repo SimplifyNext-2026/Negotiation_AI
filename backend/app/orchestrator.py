@@ -31,7 +31,7 @@ from backend.app.events.event_bus import event_bus
 from backend.app.domain.search_policy import UserSearchPolicy, merge_search_policies
 from backend.app.outreach.consent_service import can_contact
 from backend.app.outreach.outreach_manager import prepare_outreach
-from backend.app.persistence.database import store
+from backend.app.persistence.database import SQLiteStore, store
 from backend.app.property.filter import filter_listings
 from backend.app.property.card_view import build_listing_cards
 from backend.app.property.ranker import rank_listings
@@ -649,44 +649,63 @@ def ingest_demo_reply(
     )
 
 
-def ingest_inbound_reply(
+def ingest_inbound_reply(*args, persistence: SQLiteStore = store, **kwargs) -> dict:
+    with persistence.transaction():
+        return _ingest_inbound_reply(*args, persistence=persistence, **kwargs)
+
+
+def _ingest_inbound_reply(
     listing_id: str,
     message_id: str,
     text: str,
     received_at: str | None = None,
     channel: str | None = None,
     reply_to_message_id: str | None = None,
+    *,
+    persisted_message: ConversationMessage | None = None,
+    auto_follow_up: bool = True,
+    utility_reply: bool = False,
+    persistence: SQLiteStore = store,
 ) -> dict:
+    store = persistence
     listing = store.listings[listing_id]
     timestamp = received_at or datetime.now(timezone.utc).isoformat()
     messages = store.messages.get(listing_id, [])
-    if any(message.message_id == message_id for message in messages):
+    if persisted_message is None and any(message.message_id == message_id for message in messages):
         return {
             "listing_id": listing_id,
             "facts": [],
-            "follow_up_required": _sync_listing_reply_state(listing_id),
+            "follow_up_required": _sync_listing_reply_state(listing_id, persistence=store),
             "duplicate": True,
         }
+    extraction_text = text
+    if utility_reply and not re.search(r"utilit|electricity", text, re.I):
+        # In a reply to the utility question, "around $80/month" has a known
+        # subject. Keep the original message intact for source evidence.
+        if not re.search(r"\b(?:rent|deposit|lease)\b", text, re.I):
+            prefix = "Utilities: " if re.search(r"\bfixed\b", text, re.I) else "Utilities are around "
+            extraction_text = prefix + text
     facts = extract_facts(
         listing_id,
         message_id,
-        text,
+        extraction_text,
         listing.monthly_rent,
         timestamp,
     )
-    messages.append(
-        ConversationMessage(
-            message_id=message_id,
-            sender=ConversationSender.CONTACT,
-            direction=MessageDirection.INBOUND,
-            body=text,
-            message_type="REPLY",
-            created_at=timestamp,
-            channel=channel,
-            reply_to_message_id=reply_to_message_id,
+    if persisted_message is None:
+        messages.append(
+            ConversationMessage(
+                message_id=message_id,
+                sender=ConversationSender.CONTACT,
+                direction=MessageDirection.INBOUND,
+                body=text,
+                message_type="REPLY",
+                created_at=timestamp,
+                channel=channel,
+                reply_to_message_id=reply_to_message_id,
+            )
         )
-    )
-    store.messages[listing_id] = messages
+        store.messages[listing_id] = messages
     event_bus.publish(
         "MESSAGE_RECEIVED",
         {
@@ -721,8 +740,15 @@ def ingest_inbound_reply(
             and fact.normalized_value == "AVAILABLE_CONFIRMED"
         ):
             event_bus.publish("AVAILABILITY_CONFIRMED", fact_payload)
+    if auto_follow_up:
+        from backend.app.outreach.utility_followup import request_utility_estimate
+        request_utility_estimate(listing_id, message_id,
+            persisted_message.conversation_id if persisted_message else None, persistence=store)
+    pending_fact_ids = {fact.fact_id for fact in store.facts.get(listing_id, []) if fact.auto_follow_up_pending}
+    for fact in facts:
+        fact.auto_follow_up_pending = fact.fact_id in pending_fact_ids
     previously_required_review = listing.state == ListingState.USER_REVIEW
-    follow_up_required = _sync_listing_reply_state(listing_id)
+    follow_up_required = _sync_listing_reply_state(listing_id, persistence=store)
     if follow_up_required and not previously_required_review:
         review_payload = {
             "listing_id": listing_id,
@@ -739,11 +765,12 @@ def ingest_inbound_reply(
     }
 
 
-def _sync_listing_reply_state(listing_id: str) -> bool:
+def _sync_listing_reply_state(listing_id: str, *, persistence: SQLiteStore = store) -> bool:
+    store = persistence
     listing = store.listings[listing_id]
     outreach = store.outreach.get(listing_id)
     facts = store.facts.get(listing_id, [])
-    follow_up_required = any(fact.needs_follow_up for fact in facts)
+    follow_up_required = any(fact.needs_follow_up and not fact.auto_follow_up_pending for fact in facts)
 
     if follow_up_required:
         listing.state = ListingState.USER_REVIEW
@@ -754,6 +781,16 @@ def _sync_listing_reply_state(listing_id: str) -> bool:
             store.outreach[listing_id] = outreach
         store.listings[listing_id] = listing
         return True
+
+    if any(fact.auto_follow_up_pending for fact in facts):
+        listing.state = ListingState.WAITING_FOR_REPLY
+        store.listings[listing_id] = listing
+        if outreach is not None:
+            outreach.status = OutreachStatus.WAITING_FOR_REPLY
+            outreach.follow_up_required = False
+            outreach.follow_up_reason = "Utility estimate requested automatically"
+            store.outreach[listing_id] = outreach
+        return False
 
     confirmed_fields = {
         fact.field

@@ -82,7 +82,7 @@ function buildRows(listing: ListingCard, facts: LivingConditionFact[]) {
     label: fieldLabels[fact.field] ?? formatBackendLabel(fact.field),
     value: displayValue(fact.value),
     normalized: displayValue(fact.normalized_value),
-    status: fact.needs_follow_up ? "Follow-up required" : "Confirmed",
+    status: fact.auto_follow_up_pending ? "Estimate requested automatically" : fact.needs_follow_up ? "Follow-up required" : fact.normalized_value === "MONTHLY_ESTIMATE" ? "Estimated" : "Confirmed",
     source: fact.source_message_id
       ? `${formatBackendLabel(fact.source_type)} ${fact.source_message_id}`
       : formatBackendLabel(fact.source_type),

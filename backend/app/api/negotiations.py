@@ -115,7 +115,10 @@ def messages(conversation_id: str):
     session = store.negotiations.get(conversation_id)
     if session is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    return [m for m in store.messages.get(session['listing_id'], []) if m.conversation_id == conversation_id]
+    with store.state_lock:
+        thread_ids = {conversation_id, *(task['conversation_id'] for task in store.utility_followups.values()
+            if task.get('parent_conversation_id') == conversation_id)}
+        return [m for m in store.messages.get(session['listing_id'], []) if m.conversation_id in thread_ids]
 
 
 class ApprovalRequest(BaseModel):

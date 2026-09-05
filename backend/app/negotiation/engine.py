@@ -93,6 +93,11 @@ class NegotiationEngine:
                 return False
             event_bus.publish("MESSAGE_RECEIVED", {"listing_id": session.listing_id, "message_id": message.message_id})
             self.activity(session, "Broker replied. Interpreting offer...")
+            from backend.app.orchestrator import ingest_inbound_reply
+            if any(word in message.body.casefold() for word in ("utilities", "utility", "electricity")):
+                ingest_inbound_reply(session.listing_id, message.message_id, message.body,
+                    received_at=message.created_at, channel=message.channel,
+                    persisted_message=message, persistence=self.store)
             offer = interpret_offer(message.body)
             session.last_offer = offer
             self.store.offers[message.message_id] = {"conversation_id": conversation_id, **offer.model_dump()}

@@ -103,6 +103,10 @@ For explicit terms on an imported listing, use `POST /api/negotiations/sessions`
 
 Repeated starts for the same user session/listing reuse the existing conversation. Use reset or a new session ID for a fresh run.
 
+When a broker says utilities are separate or leaves the utility amount unclear, the agent automatically asks for an estimated monthly amount and billing basis. The question and reply appear in the listing conversation; negotiation threads also show linked utility clarifications. The simulator supplies a synthetic S$80/month estimate, displayed as an estimate with its source message. One automatic attempt is made per enquiry, subject to the existing contact consent check; unresolved answers remain available for review. Pending questions survive restart and duplicate incoming messages do not send another question.
+
+To try it locally, open West Coast Common Room, then use **Apply demo replies**. Its “utilities are separate” response triggers the question automatically, and the card updates without an approval click.
+
 The existing search, CSV imports, information-only outreach, manual fact-reply fixtures, and follow-up review endpoints remain available. They are separate from the automatic negotiation loop.
 
 ## Tests

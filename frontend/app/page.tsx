@@ -151,7 +151,7 @@ export default function Page() {
   }, []);
 
   const refreshListingCard = useCallback(async (listingId: string) => {
-    const listing = await fetchListingCard(listingId);
+    const listing = await fetchListingCard(listingId, listingSessionIdRef.current ?? undefined);
     setListingState((current) => {
       if (current.status !== "ready") return current;
       const index = current.listings.findIndex((item) => item.listing_id === listingId);

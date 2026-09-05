@@ -10,6 +10,11 @@ logger = logging.getLogger(__name__)
 
 
 def tick() -> None:
+    from backend.app.outreach.utility_followup import advance_utility_followups
+    try:
+        advance_utility_followups()
+    except Exception:
+        logger.exception("Could not advance utility clarifications")
     engine = NegotiationEngine(build_messaging_adapter(settings))
     for conversation_id in list(store.negotiations):
         try:

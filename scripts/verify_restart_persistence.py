@@ -101,7 +101,13 @@ class Backend:
 
 
 def build_demo_state(base_url: str) -> str:
-    """Seed, search, contact one listing, take a reply, and request a follow-up."""
+    """Seed, search, contact one listing, take a reply, and request a follow-up.
+
+    The reply names a utility amount so the agent does not open an automatic
+    clarification here; an in-flight question would still be resolving while the
+    before/after snapshots are compared. Visitor access stays ambiguous, which is
+    what the manual follow-up below is for.
+    """
     request("POST", f"{base_url}/api/imports/seed", {})
     chat = request(
         "POST",
@@ -123,7 +129,7 @@ def build_demo_state(base_url: str) -> str:
         {
             "listing_id": listing_id,
             "message_id": REPLY_MESSAGE_ID,
-            "text": "Utilities are separate, and the deposit is two months.",
+            "text": "Utilities are $80 per month, the deposit is two months, and visitors depend on approval.",
         },
     )
     request("POST", f"{base_url}/api/listings/{listing_id}/follow-ups", {})
