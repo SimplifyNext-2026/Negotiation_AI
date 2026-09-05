@@ -22,7 +22,7 @@ class AnthropicLLMProvider(LLMProvider):
     def __init__(
         self,
         api_key: str,
-        model: str = "claude-sonnet-5",
+        model: str = "claude-haiku-4-5-20251001",
         client: Any = None,
         max_tokens: int = 4096,
     ) -> None:

@@ -14,7 +14,7 @@ class Settings(BaseModel):
     simulator_response_delay_ms: int | None = Field(default=None, ge=0)
     max_negotiation_rounds: int = Field(default=5, ge=1, le=50)
     anthropic_api_key: str | None = None
-    anthropic_model: str = "claude-sonnet-5"
+    anthropic_model: str = "claude-haiku-4-5-20251001"
     # Choosing a number inside fixed constraints is a small structured call,
     # and it sits in the negotiation loop where latency is visible.
     anthropic_strategy_model: str = "claude-haiku-4-5-20251001"
@@ -49,8 +49,8 @@ class Settings(BaseModel):
             simulator_response_delay_ms=(int(configured("SIMULATOR_RESPONSE_DELAY_MS")) if configured("SIMULATOR_RESPONSE_DELAY_MS") is not None else None),
             max_negotiation_rounds=int(configured("MAX_NEGOTIATION_ROUNDS", "5")),
             anthropic_api_key=configured("ANTHROPIC_API_KEY"),
-            anthropic_model=configured("ANTHROPIC_MODEL", "claude-sonnet-5")
-            or "claude-sonnet-5",
+            anthropic_model=configured("ANTHROPIC_MODEL", "claude-haiku-4-5-20251001")
+            or "claude-haiku-4-5-20251001",
             anthropic_strategy_model=configured(
                 "ANTHROPIC_STRATEGY_MODEL", "claude-haiku-4-5-20251001"
             )

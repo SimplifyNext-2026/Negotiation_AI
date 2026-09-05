@@ -98,7 +98,7 @@ def test_anthropic_settings_can_be_configured(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.delenv("ANTHROPIC_MODEL", raising=False)
     monkeypatch.delenv("ANTHROPIC_MAX_TOKENS", raising=False)
     settings = Settings.from_env()
-    assert settings.anthropic_model == "claude-sonnet-5"
+    assert settings.anthropic_model == "claude-haiku-4-5-20251001"
     assert settings.anthropic_max_tokens == 4096
 
     monkeypatch.setenv("ANTHROPIC_MODEL", "claude-custom")

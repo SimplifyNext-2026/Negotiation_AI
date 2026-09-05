@@ -66,7 +66,7 @@ Claude proposes; it does not decide. Every proposal goes through the same `valid
 
 Without an API key, or if a call fails, the deterministic counter in `negotiation/agent.py` takes over and the demo runs offline exactly as before. Opening offers are always deterministic; only counters consult a model.
 
-Counters sit inside the negotiation loop, where latency is visible, so they use `ANTHROPIC_STRATEGY_MODEL` (Haiku by default) rather than the model used for requirement parsing. The worker advances conversations on a thread pool: the shortlist is negotiated in parallel, so one round costs one model call's wait rather than one per listing. `run_worker` hands each tick to a thread so a decision never blocks the event loop serving HTTP.
+Chat requirement parsing (`ANTHROPIC_MODEL`) and negotiation counteroffers (`ANTHROPIC_STRATEGY_MODEL`) both default to `claude-haiku-4-5-20251001`. The two settings can be overridden independently. Restart the backend after changing `.env` so cached providers pick up the new models. The worker advances conversations on a thread pool: the shortlist is negotiated in parallel, so one round costs one model call's wait rather than one per listing. `run_worker` hands each tick to a thread so a decision never blocks the event loop serving HTTP.
 
 The pre-existing repository implemented search, outreach and fact extraction, with negotiation permissions modeled but no executable negotiation agent, guardrails, state machine or comparator. This refactor preserves those existing workflows and adds the missing channel-independent negotiation modules under `backend/app/negotiation/`. Requirement parsing gained support for the `2BR` abbreviation. No simulator-specific decision branch was added to the agent.
 

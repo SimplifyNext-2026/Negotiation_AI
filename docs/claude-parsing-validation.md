@@ -4,7 +4,7 @@ Manual acceptance record for issue #25: proving that Claude-backed requirement p
 works in the real `POST /api/chat` flow, not just against test fakes.
 
 - **Validated:** 2026-09-02
-- **Model:** `claude-sonnet-5` (the `ANTHROPIC_MODEL` default in `backend/app/config.py`)
+- **Model:** `claude-sonnet-5` (the model used for this historical validation; the current default is Haiku)
 - **SDK:** `anthropic==1.2.0`, via `client.messages.parse(output_format=UserSearchPolicy)`
 - **Result:** 48/48 live checks passed; 174 backend tests pass; frontend production build passes
 
