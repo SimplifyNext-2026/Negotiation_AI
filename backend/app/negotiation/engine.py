@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from backend.app.adapters.messaging.base import MessagingAdapter, MessagingError
 from backend.app.events.event_bus import event_bus
 from backend.app.negotiation.agent import propose_action
+from backend.app.negotiation.context import build_context
 from backend.app.negotiation.guardrails import validate_action
 from backend.app.negotiation.models import NegotiationSession, NegotiationStatus as Status, NegotiationTerms, ProposedAction
 from backend.app.negotiation.offer_interpreter import interpret_offer
@@ -39,7 +40,7 @@ class NegotiationEngine:
                 listing_id=listing_id, contact_id=contact.contact_id, broker_name=contact.name,
                 listing_name=listing.title, terms=terms, max_rounds=max_rounds,
                 voice_variant=sum(s["session_id"] == session_id for s in self.store.negotiations.values()) % 5)
-            self.send(session, propose_action(session))
+            self.send(session, propose_action(session, context=build_context(session, self.store)))
             return session
 
     def send(self, session: NegotiationSession, action: ProposedAction):
@@ -127,7 +128,7 @@ class NegotiationEngine:
                     self.activity(session, f"Deal found at ${offer.rent:,}/month; subject to final paperwork.")
                 self.save(session)
             else:
-                action = propose_action(session, offer)
+                action = propose_action(session, offer, build_context(session, self.store))
                 self.activity(session, f"Generating counter: ${action.rent:,}")
                 self.send(session, action)
             return True

@@ -1,5 +1,7 @@
 from enum import Enum
 from pydantic import BaseModel, Field, model_validator
+from backend.app.domain.conversation import ConversationMessage
+from backend.app.domain.living_condition import LivingConditionFact
 from backend.app.domain.negotiation import NegotiationAuthority
 
 
@@ -42,6 +44,44 @@ class Offer(BaseModel):
     move_in: str | None = None
     agreed: bool = False
     rejected: bool = False
+
+
+class SiblingNegotiation(BaseModel):
+    """Another listing being negotiated for the same user search."""
+
+    conversation_id: str
+    listing_id: str
+    listing_name: str
+    status: NegotiationStatus
+    rounds: int = 0
+    asking_rent: int | None = None
+    broker_rent: int | None = None
+    agreed_rent: int | None = None
+
+    @property
+    def known_rent(self) -> int | None:
+        """The firmest monthly price this conversation has produced, if any."""
+        return self.agreed_rent if self.agreed_rent is not None else self.broker_rent
+
+
+class NegotiationContext(BaseModel):
+    """What the strategy may consider beyond the offer in front of it.
+
+    Facts are every extracted living condition for the listing, ambiguous ones
+    included; the consumer decides how much to trust each confidence score.
+    """
+
+    facts: list[LivingConditionFact] = Field(default_factory=list)
+    history: list[ConversationMessage] = Field(default_factory=list)
+    siblings: list[SiblingNegotiation] = Field(default_factory=list)
+
+    @property
+    def best_alternative(self) -> SiblingNegotiation | None:
+        """The cheapest price secured elsewhere - the tenant's walk-away leverage."""
+        priced = [sibling for sibling in self.siblings if sibling.known_rent is not None]
+        if not priced:
+            return None
+        return min(priced, key=lambda sibling: (sibling.known_rent, sibling.conversation_id))
 
 
 class NegotiationSession(BaseModel):
