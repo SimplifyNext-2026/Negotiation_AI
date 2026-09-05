@@ -145,4 +145,4 @@ def _r(field, value, normalized, confidence, follow_up=False, **metadata): retur
 
 
 def _fact(listing_id, field, value, normalized_value, message_id, confidence, verified_at, needs_follow_up=False, **metadata):
-    return LivingConditionFact(fact_id=f"FACT_{listing_id}_{field.value}", listing_id=listing_id, field=field, value=value, normalized_value=normalized_value, source_type="WHATSAPP_MESSAGE", source_message_id=message_id, confidence=confidence, verified_at=verified_at, needs_follow_up=needs_follow_up, **metadata)
+    return LivingConditionFact(fact_id=f"FACT_{listing_id}_{field.value}", listing_id=listing_id, field=field, value=value, normalized_value=normalized_value, source_type="BROKER_MESSAGE", source_message_id=message_id, confidence=confidence, verified_at=verified_at, needs_follow_up=needs_follow_up, **metadata)

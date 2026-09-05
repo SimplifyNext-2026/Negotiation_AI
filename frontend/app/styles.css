@@ -781,3 +781,38 @@ button:focus-visible,
     max-width: 94%;
   }
 }
+
+.negotiationDemo { margin: 16px 0; padding: 20px; border: 1px solid #bfd6ce; border-radius: 16px; background: #f5faf7; }
+.negotiationHeading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.negotiationHeading h2 { margin: 0 0 6px; }
+.negotiationHeading p, .demoPrompt { color: #455f54; line-height: 1.5; }
+.negotiationDemo button { background: #17644f; color: white; border: 0; border-radius: 8px; padding: 10px 14px; cursor: pointer; }
+.negotiationDemo button:disabled { opacity: .55; cursor: default; }
+.negotiationDemo button:focus-visible { outline: 3px solid #307ddd; outline-offset: 3px; }
+.brokerGrid { align-items: start; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.brokerConversation { min-width: 0; border: 1px solid #bfd6ce; border-radius: 12px; background: white; overflow: hidden; }
+.brokerConversation > header { padding: 16px; background: #e4f0eb; }
+.brokerConversation h3 { margin: 0; font-size: 16px; }
+.brokerConversation header p { margin: 6px 0; }
+.brokerMessages { height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px; background: #f0eee8; }
+.brokerMessages .bubble { max-width: 78%; width: fit-content; min-width: 0; margin: 0; flex-shrink: 0; overflow-wrap: anywhere; }
+.brokerMessages .bubble.outbound { align-self: flex-end; background: #daf1e3; }
+.brokerMessages .bubble.inbound { align-self: flex-start; background: #fff; }
+.brokerMessages p { line-height: 1.5; white-space: pre-wrap; margin: 6px 0; }
+.brokerMessages time { font-size: 11px; color: #526359; }
+.negotiationStatus { padding: 0 14px; font-size: 12px; font-weight: 700; }
+.negotiationStatus.DEAL_FOUND { color: #126645; }
+.negotiationStatus.USER_ESCALATION { color: #84530b; }
+.brokerWaiting { padding: 0 14px; color: #17644f; }
+.approvalCard { padding: 14px; background: #fff3d4; }
+.approvalCard h4 { margin: 0; }
+.approvalActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.negotiationSummary { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.negotiationSummary li { margin: 8px 0; line-height: 1.5; }
+.negotiationActivity { max-height: 210px; overflow: auto; font-size: 13px; }
+@media (max-width: 1000px) { .brokerGrid { grid-template-columns: 1fr; } .negotiationSummary { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .negotiationHeading { align-items: flex-start; flex-direction: column; } .negotiationDemo { padding: 12px; } }
+
+.connectionBanner { margin: 16px 0; padding: 16px; border: 1px solid #d7a660; border-radius: 12px; background: #fff3d4; }
+.connectionBanner p { margin-top: 0; }
+.connectionBanner button { padding: 10px 16px; border-radius: 8px; cursor: pointer; }

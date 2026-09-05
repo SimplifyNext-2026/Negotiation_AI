@@ -2,7 +2,6 @@ import json
 import sqlite3
 from collections.abc import Iterator, MutableMapping
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
 from typing import Any, Callable, Generic, TypeVar
@@ -79,12 +78,14 @@ class SQLiteStore:
     TABLES = (
         "imports", "listings", "contacts", "consents", "facts", "outreach",
         "messages", "raw_rows", "validation_errors", "search_policies",
-        "webhook_receipts",
+        "negotiations", "offers", "agent_actions", "guardrail_decisions", "deals",
+        "broker_states", "pending_replies",
     )
 
     def __init__(self, database_path: str | Path | None = None) -> None:
         self.database_path = Path(database_path or settings.database_path).resolve()
         self.state_lock = RLock()
+        self._transaction_connection = None
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self.initialize()
         self._bind_mappings()
@@ -92,6 +93,9 @@ class SQLiteStore:
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
         with self.state_lock:
+            if self._transaction_connection is not None:
+                yield self._transaction_connection
+                return
             connection = sqlite3.connect(self.database_path, timeout=30)
             connection.execute("PRAGMA foreign_keys = ON")
             connection.execute("PRAGMA busy_timeout = 30000")
@@ -103,6 +107,20 @@ class SQLiteStore:
                 raise
             finally:
                 connection.close()
+
+    @contextmanager
+    def transaction(self):
+        """Commit messages, broker queues and engine state as one durable step."""
+        with self.state_lock:
+            if self._transaction_connection is not None:
+                yield
+                return
+            with self.connect() as connection:
+                self._transaction_connection = connection
+                try:
+                    yield
+                finally:
+                    self._transaction_connection = None
 
     def initialize(self) -> None:
         with self.connect() as connection:
@@ -119,6 +137,9 @@ class SQLiteStore:
         self._messages = SQLiteMapping(self, "messages", lambda data: [ConversationMessage.model_validate(item) for item in data])
         self._raw_rows = SQLiteMapping(self, "raw_rows", dict)
         self._search_policies = SQLiteMapping(self, "search_policies", UserSearchPolicy.model_validate)
+
+        for table in ("negotiations", "offers", "agent_actions", "guardrail_decisions", "deals", "broker_states", "pending_replies"):
+            setattr(self, table, SQLiteMapping(self, table, dict))
 
     def reconfigure(self, database_path: str | Path) -> None:
         """Point this facade at an isolated database, primarily for tests."""
@@ -194,95 +215,6 @@ class SQLiteStore:
             for table in self.TABLES:
                 connection.execute(f"DELETE FROM {table}")
 
-    def claim_webhook_message(self, message_id: str) -> bool:
-        """Atomically reserve an inbound provider ID for exactly-once processing."""
-        key = f"inbound:{message_id}"
-        payload = {
-            "message_id": message_id,
-            "status": "PROCESSING",
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }
-        with self.connect() as connection:
-            cursor = connection.execute(
-                "INSERT OR IGNORE INTO webhook_receipts (key, payload) VALUES (?, ?)",
-                (key, _json(payload)),
-            )
-        return cursor.rowcount == 1
-
-    def complete_webhook_message(self, message_id: str, status: str) -> None:
-        key = f"inbound:{message_id}"
-        payload = {
-            "message_id": message_id,
-            "status": status,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }
-        with self.connect() as connection:
-            connection.execute(
-                "UPDATE webhook_receipts SET payload = ? WHERE key = ?",
-                (_json(payload), key),
-            )
-
-    def release_webhook_message(self, message_id: str) -> None:
-        with self.connect() as connection:
-            connection.execute(
-                "DELETE FROM webhook_receipts WHERE key = ?",
-                (f"inbound:{message_id}",),
-            )
-
-    def claim_webhook_delivery(
-        self, message_id: str, status: str, occurred_at: str | None
-    ) -> bool:
-        """Atomically reserve one exact provider delivery-status callback."""
-        key = self._delivery_receipt_key(message_id, status, occurred_at)
-        payload = {
-            "message_id": message_id,
-            "status": "PROCESSING",
-            "delivery_status": status,
-            "occurred_at": occurred_at,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }
-        with self.connect() as connection:
-            cursor = connection.execute(
-                "INSERT OR IGNORE INTO webhook_receipts (key, payload) VALUES (?, ?)",
-                (key, _json(payload)),
-            )
-        return cursor.rowcount == 1
-
-    def complete_webhook_delivery(
-        self,
-        message_id: str,
-        status: str,
-        occurred_at: str | None,
-        outcome: str,
-    ) -> None:
-        key = self._delivery_receipt_key(message_id, status, occurred_at)
-        payload = {
-            "message_id": message_id,
-            "status": outcome,
-            "delivery_status": status,
-            "occurred_at": occurred_at,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }
-        with self.connect() as connection:
-            connection.execute(
-                "UPDATE webhook_receipts SET payload = ? WHERE key = ?",
-                (_json(payload), key),
-            )
-
-    def release_webhook_delivery(
-        self, message_id: str, status: str, occurred_at: str | None
-    ) -> None:
-        with self.connect() as connection:
-            connection.execute(
-                "DELETE FROM webhook_receipts WHERE key = ?",
-                (self._delivery_receipt_key(message_id, status, occurred_at),),
-            )
-
-    @staticmethod
-    def _delivery_receipt_key(
-        message_id: str, status: str, occurred_at: str | None
-    ) -> str:
-        return f"delivery:{message_id}:{status}:{occurred_at or ''}"
 
 
 # EventBus intentionally remains process-local; only domain state is persisted.

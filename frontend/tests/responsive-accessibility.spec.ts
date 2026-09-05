@@ -130,7 +130,7 @@ async function panelBoxes(page: Page) {
 }
 
 async function mockBackend(page: Page) {
-  await page.route("http://127.0.0.1:8000/api/**", async (route) => {
+  await page.route("**/api/**", async (route) => {
     const requestUrl = new URL(route.request().url());
     const { pathname } = requestUrl;
 

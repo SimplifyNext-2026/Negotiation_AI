@@ -20,7 +20,6 @@ def teardown_function() -> None:
 def test_complete_seeded_demo_flow_updates_facts_conversation_and_card(
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(settings, "messaging_mode", "simulator")
     imported = client.post("/api/imports/seed")
 
     assert imported.status_code == 200
@@ -78,7 +77,7 @@ def test_complete_seeded_demo_flow_updates_facts_conversation_and_card(
         json={
             "session_id": SESSION_ID,
             "listing_ids": ["CSV_001"],
-            "channel": "WHATSAPP",
+            "channel": "SIMULATOR",
         },
     )
 
@@ -114,7 +113,6 @@ def test_complete_seeded_demo_flow_updates_facts_conversation_and_card(
         "outbound",
         "inbound",
     ]
-    assert conversation[0]["delivery_status"] == "SENT"
     assert conversation[1]["message_id"] == "MSG_001"
 
     completed_card = client.get("/api/listings/CSV_001").json()

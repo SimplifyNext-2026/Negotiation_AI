@@ -201,7 +201,6 @@ export type ConversationMessage = {
   body: string;
   message_type: string | null;
   created_at: string | null;
-  delivery_status: string | null;
   channel: string | null;
   source_fact_ids: string[];
 };

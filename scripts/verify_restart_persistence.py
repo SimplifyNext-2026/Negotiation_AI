@@ -53,7 +53,6 @@ class Backend:
     def start(self) -> None:
         environment = dict(os.environ)
         environment["DATABASE_PATH"] = str(self.database_path)
-        environment["MESSAGING_MODE"] = "simulator"
         # Keep the harness deterministic and free: never call Anthropic.
         environment["ANTHROPIC_API_KEY"] = ""
         environment["PYTHONPATH"] = str(REPOSITORY_ROOT)
@@ -116,7 +115,7 @@ def build_demo_state(base_url: str) -> str:
     request(
         "POST",
         f"{base_url}/api/outreach/start",
-        {"session_id": SESSION_ID, "listing_ids": [listing_id], "channel": "WHATSAPP"},
+        {"session_id": SESSION_ID, "listing_ids": [listing_id], "channel": "SIMULATOR"},
     )
     request(
         "POST",

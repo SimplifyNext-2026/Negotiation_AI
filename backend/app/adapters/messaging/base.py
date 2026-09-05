@@ -1,9 +1,10 @@
 from abc import ABC, abstractmethod
-
 from pydantic import BaseModel
+from backend.app.domain.conversation import ConversationMessage
 
 
 class DeliveryResult(BaseModel):
+    """Generic send receipt retained for outreach API compatibility."""
     message_id: str
     status: str
     channel: str
@@ -11,16 +12,14 @@ class DeliveryResult(BaseModel):
 
 
 class MessagingError(RuntimeError):
-    """Base error for safe, user-facing messaging failures."""
+    pass
 
 
 class MessagingConfigurationError(MessagingError):
-    """Raised when a messaging adapter cannot be configured safely."""
+    pass
 
 
 class MessagingSendError(MessagingError):
-    """Raised when a configured provider rejects or cannot send a message."""
-
     def __init__(self, message: str, *, code: str = "send_failed") -> None:
         super().__init__(message)
         self.code = code
@@ -30,5 +29,11 @@ class MessagingAdapter(ABC):
     channel: str
 
     @abstractmethod
-    def send_message(self, contact_phone: str, message: str) -> DeliveryResult:
+    def send_message(self, conversation_id: str, contact_id: str, message: str) -> ConversationMessage:
+        """Persist an outbound message and submit it to the channel."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def receive_message(self, conversation_id: str) -> ConversationMessage | None:
+        """Persist and return the next available inbound message, without waiting."""
         raise NotImplementedError

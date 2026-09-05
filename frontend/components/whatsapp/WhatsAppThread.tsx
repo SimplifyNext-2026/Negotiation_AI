@@ -41,6 +41,7 @@ export function WhatsAppThread({ listingId, facts, view = "thread", refreshVersi
 
   return (
     <div className="thread">
+      <p>Simulated WhatsApp Conversation</p>
       {loadState.messages.map((message, index) => (
         <article className={`bubble ${message.direction}`} key={message.message_id ?? `${message.direction}-${message.created_at ?? index}`}>
           <div className="messageHeader">
@@ -106,7 +107,6 @@ function MessageMetadata({ message }: { message: ConversationMessage }) {
   return (
     <div className="messageMetadata">
       {message.message_id ? <span>Message ID: {message.message_id}</span> : null}
-      {message.direction === "outbound" && message.delivery_status ? <span className="deliveryStatus">Delivery: {formatStatusLabel(message.delivery_status)}</span> : null}
       {message.channel ? <span>Channel: {formatBackendLabel(message.channel)}</span> : null}
       {message.source_fact_ids.length > 0 ? <span>{message.source_fact_ids.length} parsed fact{message.source_fact_ids.length === 1 ? "" : "s"}</span> : null}
     </div>
@@ -116,7 +116,7 @@ function MessageMetadata({ message }: { message: ConversationMessage }) {
 function timelineLabel(message: ConversationMessage): string {
   if (message.message_type === "FOLLOW_UP") return "Follow-up prepared";
   if (message.direction === "inbound") return "Contact reply received";
-  return message.delivery_status ? `Outreach sent: ${formatStatusLabel(message.delivery_status)}` : "Agent message prepared";
+  return "Agent message";
 }
 
 function formatTimestamp(value: string): string {

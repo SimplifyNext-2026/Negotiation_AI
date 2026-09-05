@@ -1,6 +1,7 @@
+import { API_BASE } from "./transport";
 export const DOMAIN_EVENT_TYPES = [
   "LISTINGS_IMPORTED", "LISTING_MATCHED", "OUTREACH_STARTED", "MESSAGE_SENT",
-  "MESSAGE_SEND_FAILED", "MESSAGE_DELIVERY_UPDATED", "MESSAGE_RECEIVED",
+  "MESSAGE_SEND_FAILED", "NEGOTIATION_UPDATED", "AGENT_ACTIVITY", "MESSAGE_RECEIVED",
   "FACT_EXTRACTED", "FOLLOW_UP_REQUIRED",
   "NEW_PHOTO_RECEIVED", "AVAILABILITY_CONFIRMED", "USER_REVIEW_REQUIRED"
 ] as const;
@@ -22,8 +23,7 @@ export function openEventStream(callbacks: {
   onConnectionChange: (state: RealtimeConnectionState) => void;
   onError?: (error: Event) => void;
 }) {
-  const base = process.env.NEXT_PUBLIC_API_BASE ?? "http://127.0.0.1:8000";
-  const source = new EventSource(`${base}/api/events/stream`);
+  const source = new EventSource(`${API_BASE}/api/events/stream`);
   const listeners = new Map<DomainEventType, EventListener>();
 
   callbacks.onConnectionChange("connecting");

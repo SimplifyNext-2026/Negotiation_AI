@@ -2,7 +2,7 @@ from pydantic import BaseModel
 
 
 class NegotiationAuthority(BaseModel):
-    """Parsed permissions only; this application does not execute negotiation."""
+    """Explicit permissions shared by requirement parsing and negotiation guardrails."""
 
     rent: bool = False
     move_in: bool = False

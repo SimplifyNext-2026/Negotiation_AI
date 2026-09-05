@@ -20,7 +20,7 @@ def test_csv_importer_reports_structured_row_errors_and_keeps_valid_rows(tmp_pat
         reader = csv.DictReader(file)
         valid_row = next(reader)
         duplicate = dict(valid_row)
-        invalid_phone = dict(valid_row, listing_id="CSV_BAD_PHONE", contact_phone="123")
+        invalid_messaging = dict(valid_row, listing_id="CSV_BAD_CONTACT", messaging_available="sometimes")
         missing_authorization = dict(
             valid_row,
             listing_id="CSV_NO_AUTH",
@@ -48,7 +48,7 @@ def test_csv_importer_reports_structured_row_errors_and_keeps_valid_rows(tmp_pat
         rows = [
             valid_row,
             duplicate,
-            invalid_phone,
+            invalid_messaging,
             missing_authorization,
             invalid_optional,
             confused_deposit,
@@ -70,7 +70,7 @@ def test_csv_importer_reports_structured_row_errors_and_keeps_valid_rows(tmp_pat
     error_codes = {error.code for error in result["errors"]}
     assert {
         "duplicate_listing_id",
-        "invalid_phone",
+        "invalid_boolean",
         "missing_authorization",
         "invalid_optional_boolean",
         "invalid_optional_int",

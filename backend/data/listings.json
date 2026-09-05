@@ -4,7 +4,7 @@
     "title": "Bright two-bedroom near Buona Vista", "property_name": "Vista Grove Residences", "address": "18 North Buona Vista Road, Buona Vista",
     "rent": 3380, "bedrooms": 2, "bathrooms": 2, "sqft": 775, "furnished": true, "available_from": "2026-08-25",
     "latitude": 1.3068, "longitude": 103.7904, "nearest_mrt": "Buona Vista", "mrt_minutes": 7, "contact_id": "C-001",
-    "description": "Airy corner unit with a study nook and pool view.", "photos": ["https://placehold.co/800x600?text=SG-001"],
+    "description": "Airy corner unit with a study nook and pool view.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1505693416388-ac5ce068fe85.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 120, "deposit_amount": 3380, "laundry_frequency_per_week": 3, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   },
   {
@@ -12,7 +12,7 @@
     "title": "Compact furnished home in one-north", "property_name": "Fusion Park", "address": "6 Ayer Rajah Avenue, one-north",
     "rent": 3280, "bedrooms": 2, "bathrooms": 1, "sqft": 667, "furnished": true, "available_from": "2026-09-01",
     "latitude": 1.2999, "longitude": 103.7872, "nearest_mrt": "one-north", "mrt_minutes": 5, "contact_id": "C-002",
-    "description": "Efficient layout beside the business park and rail corridor.", "photos": ["https://placehold.co/800x600?text=SG-002"],
+    "description": "Efficient layout beside the business park and rail corridor.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1522708323590-d24dbb6b0267.jpg"],
     "cooking_allowed": true, "visitors_allowed": false, "utility_fee": 140, "deposit_amount": 3280, "laundry_frequency_per_week": 2, "fridge_usage": "SHARED", "shared_bathroom_count": 1, "additional_photos_available": true
   },
   {
@@ -20,7 +20,7 @@
     "title": "Queenstown two-bedroom with skyline view", "property_name": "Queens Peak Gardens", "address": "42 Dundee Road, Queenstown",
     "rent": 3450, "bedrooms": 2, "bathrooms": 2, "sqft": 721, "furnished": true, "available_from": "2026-08-20",
     "latitude": 1.2942, "longitude": 103.8061, "nearest_mrt": "Queenstown", "mrt_minutes": 9, "contact_id": "C-003",
-    "description": "High-floor unit with balcony and full furnishings.", "photos": ["https://placehold.co/800x600?text=SG-003"],
+    "description": "High-floor unit with balcony and full furnishings.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1560448075-bb485b067938.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 180, "deposit_amount": 3450, "laundry_frequency_per_week": 3, "fridge_usage": "SHARED", "shared_bathroom_count": 1, "additional_photos_available": false
   },
   {
@@ -28,7 +28,7 @@
     "title": "Quiet Clementi two-bedroom", "property_name": "Clementi Canopy", "address": "27 Clementi Avenue 2, Clementi",
     "rent": 3180, "bedrooms": 2, "bathrooms": 1, "sqft": 700, "furnished": true, "available_from": "2026-08-15",
     "latitude": 1.3151, "longitude": 103.7707, "nearest_mrt": "Clementi", "mrt_minutes": 12, "contact_id": "C-004",
-    "description": "Renovated unit in a calm residential pocket.", "photos": ["https://placehold.co/800x600?text=SG-004"],
+    "description": "Renovated unit in a calm residential pocket.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1505693416388-ac5ce068fe85.jpg"],
     "cooking_allowed": true, "visitors_allowed": false, "utility_fee": 100, "deposit_amount": 3180, "laundry_frequency_per_week": 2, "fridge_usage": "SHARED", "shared_bathroom_count": 1, "additional_photos_available": true
   },
   {
@@ -36,7 +36,7 @@
     "title": "Spacious home by Dover parks", "property_name": "Dover Green", "address": "9 Dover Crescent, Dover",
     "rent": 3500, "bedrooms": 2, "bathrooms": 2, "sqft": 861, "furnished": true, "available_from": "2026-07-30",
     "latitude": 1.3040, "longitude": 103.7801, "nearest_mrt": "Dover", "mrt_minutes": 14, "contact_id": "C-005",
-    "description": "Generous rooms, greenery views and family-friendly facilities.", "photos": ["https://placehold.co/800x600?text=SG-005"],
+    "description": "Generous rooms, greenery views and family-friendly facilities.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1522708323590-d24dbb6b0267.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 160, "deposit_amount": 3500, "laundry_frequency_per_week": 4, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   },
   {
@@ -44,7 +44,7 @@
     "title": "Furnished two-bedroom near NUS", "property_name": "Kent Vale Suites", "address": "31 South Buona Vista Road, Kent Ridge",
     "rent": 3350, "bedrooms": 2, "bathrooms": 1, "sqft": 689, "furnished": true, "available_from": "2026-09-10",
     "latitude": 1.2878, "longitude": 103.7878, "nearest_mrt": "Kent Ridge", "mrt_minutes": 11, "contact_id": "C-006",
-    "description": "Well-kept apartment convenient for the university and science park.", "photos": ["https://placehold.co/800x600?text=SG-006"],
+    "description": "Well-kept apartment convenient for the university and science park.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1560448075-bb485b067938.jpg"],
     "cooking_allowed": false, "visitors_allowed": false, "utility_fee": 130, "deposit_amount": 3350, "laundry_frequency_per_week": 2, "fridge_usage": "SHARED", "shared_bathroom_count": 1, "additional_photos_available": false
   },
   {
@@ -52,7 +52,7 @@
     "title": "Holland Village lifestyle apartment", "property_name": "Holland Terraces", "address": "15 Lorong Mambong, Holland Village",
     "rent": 3490, "bedrooms": 2, "bathrooms": 1, "sqft": 646, "furnished": true, "available_from": "2026-08-28",
     "latitude": 1.3110, "longitude": 103.7960, "nearest_mrt": "Holland Village", "mrt_minutes": 6, "contact_id": "C-007",
-    "description": "Modern furnished unit above neighbourhood dining.", "photos": ["https://placehold.co/800x600?text=SG-007"],
+    "description": "Modern furnished unit above neighbourhood dining.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1505693416388-ac5ce068fe85.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 200, "deposit_amount": 3490, "laundry_frequency_per_week": 2, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   },
   {
@@ -60,7 +60,7 @@
     "title": "Affordable one-bedroom at Buona Vista", "property_name": "Rochester Loft", "address": "12 Rochester Park, Buona Vista",
     "rent": 2950, "bedrooms": 1, "bathrooms": 1, "sqft": 495, "furnished": true, "available_from": "2026-08-05",
     "latitude": 1.3052, "longitude": 103.7885, "nearest_mrt": "Buona Vista", "mrt_minutes": 4, "contact_id": "C-008",
-    "description": "Compact loft for a single tenant or couple.", "photos": ["https://placehold.co/800x600?text=SG-008"],
+    "description": "Compact loft for a single tenant or couple.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1522708323590-d24dbb6b0267.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 110, "deposit_amount": 2950, "laundry_frequency_per_week": 2, "fridge_usage": "SHARED", "shared_bathroom_count": 1, "additional_photos_available": false
   },
   {
@@ -68,7 +68,7 @@
     "title": "one-north studio-style one-bedroom", "property_name": "Pixel Residences", "address": "2 Nepal Park, one-north",
     "rent": 2800, "bedrooms": 1, "bathrooms": 1, "sqft": 452, "furnished": false, "available_from": "2026-07-25",
     "latitude": 1.2994, "longitude": 103.7877, "nearest_mrt": "one-north", "mrt_minutes": 3, "contact_id": "C-009",
-    "description": "Unfurnished flexible space near offices and eateries.", "photos": ["https://placehold.co/800x600?text=SG-009"],
+    "description": "Unfurnished flexible space near offices and eateries.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1560448075-bb485b067938.jpg"],
     "cooking_allowed": true, "visitors_allowed": false, "utility_fee": 90, "deposit_amount": 2800, "laundry_frequency_per_week": 1, "fridge_usage": "NONE", "shared_bathroom_count": 1, "additional_photos_available": false
   },
   {
@@ -76,7 +76,7 @@
     "title": "Large unfurnished Queenstown apartment", "property_name": "Alexis Heights", "address": "70 Alexandra Road, Queenstown",
     "rent": 3400, "bedrooms": 2, "bathrooms": 2, "sqft": 850, "furnished": false, "available_from": "2026-08-01",
     "latitude": 1.2899, "longitude": 103.8038, "nearest_mrt": "Queenstown", "mrt_minutes": 8, "contact_id": "C-010",
-    "description": "Blank canvas with broad living room and utility area.", "photos": ["https://placehold.co/800x600?text=SG-010"],
+    "description": "Blank canvas with broad living room and utility area.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1505693416388-ac5ce068fe85.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 150, "deposit_amount": 3400, "laundry_frequency_per_week": 3, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   },
   {
@@ -84,7 +84,7 @@
     "title": "Three-bedroom family home in Clementi", "property_name": "Clementi Woods", "address": "48 Clementi Road, Clementi",
     "rent": 4200, "bedrooms": 3, "bathrooms": 2, "sqft": 1087, "furnished": true, "available_from": "2026-09-01",
     "latitude": 1.3180, "longitude": 103.7682, "nearest_mrt": "Clementi", "mrt_minutes": 10, "contact_id": "C-011",
-    "description": "Family-sized layout with storage and leafy outlook.", "photos": ["https://placehold.co/800x600?text=SG-011"],
+    "description": "Family-sized layout with storage and leafy outlook.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1522708323590-d24dbb6b0267.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 220, "deposit_amount": 4200, "laundry_frequency_per_week": 4, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   },
   {
@@ -92,7 +92,7 @@
     "title": "Dover three-bedroom beside schools", "property_name": "Dover Court", "address": "21 Dover Road, Dover",
     "rent": 4550, "bedrooms": 3, "bathrooms": 2, "sqft": 1195, "furnished": false, "available_from": "2026-08-18",
     "latitude": 1.3061, "longitude": 103.7789, "nearest_mrt": "Dover", "mrt_minutes": 7, "contact_id": "C-012",
-    "description": "Bright family residence with enclosed kitchen.", "photos": ["https://placehold.co/800x600?text=SG-012"],
+    "description": "Bright family residence with enclosed kitchen.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1560448075-bb485b067938.jpg"],
     "cooking_allowed": false, "visitors_allowed": true, "utility_fee": 190, "deposit_amount": 4550, "laundry_frequency_per_week": 3, "fridge_usage": "SHARED", "shared_bathroom_count": 1, "additional_photos_available": true
   },
   {
@@ -100,7 +100,7 @@
     "title": "Kent Ridge three-bedroom with sea glimpse", "property_name": "Pasir Panjang Vista", "address": "102 Pasir Panjang Road, Kent Ridge",
     "rent": 4700, "bedrooms": 3, "bathrooms": 2, "sqft": 1120, "furnished": true, "available_from": "2026-10-01",
     "latitude": 1.2789, "longitude": 103.7902, "nearest_mrt": "Haw Par Villa", "mrt_minutes": 13, "contact_id": "C-013",
-    "description": "Quiet elevated development with generous balcony.", "photos": ["https://placehold.co/800x600?text=SG-013"],
+    "description": "Quiet elevated development with generous balcony.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1505693416388-ac5ce068fe85.jpg"],
     "cooking_allowed": true, "visitors_allowed": false, "utility_fee": 240, "deposit_amount": 4700, "laundry_frequency_per_week": 2, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": false
   },
   {
@@ -108,7 +108,7 @@
     "title": "Premium Holland Village two-bedroom", "property_name": "Leedon Lane Residences", "address": "5 Leedon Heights, Holland Village",
     "rent": 4600, "bedrooms": 2, "bathrooms": 2, "sqft": 915, "furnished": true, "available_from": "2026-08-12",
     "latitude": 1.3125, "longitude": 103.8012, "nearest_mrt": "Farrer Road", "mrt_minutes": 9, "contact_id": "C-014",
-    "description": "Designer furnishings and resort-style grounds.", "photos": ["https://placehold.co/800x600?text=SG-014"],
+    "description": "Designer furnishings and resort-style grounds.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1522708323590-d24dbb6b0267.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 280, "deposit_amount": 4600, "laundry_frequency_per_week": 5, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   },
   {
@@ -116,7 +116,7 @@
     "title": "Marina Bay one-bedroom with water view", "property_name": "Bayfront Quays", "address": "8 Marina Boulevard, Marina Bay",
     "rent": 4800, "bedrooms": 1, "bathrooms": 1, "sqft": 624, "furnished": true, "available_from": "2026-09-05",
     "latitude": 1.2808, "longitude": 103.8544, "nearest_mrt": "Downtown", "mrt_minutes": 4, "contact_id": "C-015",
-    "description": "Central luxury unit with bay and city views.", "photos": ["https://placehold.co/800x600?text=SG-015"],
+    "description": "Central luxury unit with bay and city views.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1560448075-bb485b067938.jpg"],
     "cooking_allowed": false, "visitors_allowed": true, "utility_fee": 300, "deposit_amount": 4800, "laundry_frequency_per_week": 3, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   },
   {
@@ -124,7 +124,7 @@
     "title": "Marina Bay two-bedroom residence", "property_name": "Marina Arc", "address": "16 Central Boulevard, Marina Bay",
     "rent": 5500, "bedrooms": 2, "bathrooms": 2, "sqft": 904, "furnished": true, "available_from": "2026-08-01",
     "latitude": 1.2788, "longitude": 103.8525, "nearest_mrt": "Marina Bay", "mrt_minutes": 2, "contact_id": "C-016",
-    "description": "Full-service city living with panoramic windows.", "photos": ["https://placehold.co/800x600?text=SG-016"],
+    "description": "Full-service city living with panoramic windows.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1505693416388-ac5ce068fe85.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 350, "deposit_amount": 5500, "laundry_frequency_per_week": 5, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   },
   {
@@ -132,7 +132,7 @@
     "title": "Tanjong Pagar city-fringe one-bedroom", "property_name": "Cantonment House", "address": "11 Cantonment Road, Tanjong Pagar",
     "rent": 3650, "bedrooms": 1, "bathrooms": 1, "sqft": 538, "furnished": true, "available_from": "2026-08-22",
     "latitude": 1.2761, "longitude": 103.8414, "nearest_mrt": "Tanjong Pagar", "mrt_minutes": 6, "contact_id": "C-017",
-    "description": "Convenient furnished unit near CBD dining.", "photos": ["https://placehold.co/800x600?text=SG-017"],
+    "description": "Convenient furnished unit near CBD dining.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1522708323590-d24dbb6b0267.jpg"],
     "cooking_allowed": true, "visitors_allowed": false, "utility_fee": 180, "deposit_amount": 3650, "laundry_frequency_per_week": 2, "fridge_usage": "SHARED", "shared_bathroom_count": 1, "additional_photos_available": false
   },
   {
@@ -140,7 +140,7 @@
     "title": "Tanjong Pagar three-bedroom penthouse", "property_name": "Wallich View", "address": "3 Wallich Street, Tanjong Pagar",
     "rent": 5400, "bedrooms": 3, "bathrooms": 2, "sqft": 1260, "furnished": false, "available_from": "2026-09-15",
     "latitude": 1.2773, "longitude": 103.8450, "nearest_mrt": "Tanjong Pagar", "mrt_minutes": 3, "contact_id": "C-018",
-    "description": "Expansive high-floor home for custom furnishing.", "photos": ["https://placehold.co/800x600?text=SG-018"],
+    "description": "Expansive high-floor home for custom furnishing.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1560448075-bb485b067938.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 320, "deposit_amount": 5400, "laundry_frequency_per_week": 4, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   },
   {
@@ -148,7 +148,7 @@
     "title": "Value two-bedroom near West Coast", "property_name": "West Bay Gardens", "address": "61 West Coast Road, Clementi",
     "rent": 3100, "bedrooms": 2, "bathrooms": 1, "sqft": 742, "furnished": true, "available_from": "2026-08-10",
     "latitude": 1.3091, "longitude": 103.7598, "nearest_mrt": "Clementi", "mrt_minutes": 20, "contact_id": "C-019",
-    "description": "Good-value home near park connectors, farther from MRT.", "photos": ["https://placehold.co/800x600?text=SG-019"],
+    "description": "Good-value home near park connectors, farther from MRT.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1505693416388-ac5ce068fe85.jpg"],
     "cooking_allowed": true, "visitors_allowed": false, "utility_fee": 80, "deposit_amount": 3100, "laundry_frequency_per_week": 2, "fridge_usage": "SHARED", "shared_bathroom_count": 2, "additional_photos_available": false
   },
   {
@@ -156,7 +156,7 @@
     "title": "Dover one-bedroom garden unit", "property_name": "Dover Mews", "address": "33 Dover Rise, Dover",
     "rent": 3000, "bedrooms": 1, "bathrooms": 1, "sqft": 517, "furnished": true, "available_from": "2026-08-03",
     "latitude": 1.3050, "longitude": 103.7820, "nearest_mrt": "Dover", "mrt_minutes": 9, "contact_id": "C-020",
-    "description": "Ground-floor unit with a small private patio.", "photos": ["https://placehold.co/800x600?text=SG-020"],
+    "description": "Ground-floor unit with a small private patio.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1522708323590-d24dbb6b0267.jpg"],
     "cooking_allowed": false, "visitors_allowed": false, "utility_fee": 100, "deposit_amount": 3000, "laundry_frequency_per_week": 1, "fridge_usage": "SHARED", "shared_bathroom_count": 1, "additional_photos_available": false
   },
   {
@@ -164,7 +164,7 @@
     "title": "Unfurnished two-bedroom by Kent Ridge", "property_name": "Science Park View", "address": "20 Lower Kent Ridge Road, Kent Ridge",
     "rent": 3250, "bedrooms": 2, "bathrooms": 2, "sqft": 798, "furnished": false, "available_from": "2026-07-20",
     "latitude": 1.2948, "longitude": 103.7841, "nearest_mrt": "Kent Ridge", "mrt_minutes": 5, "contact_id": "C-021",
-    "description": "Practical apartment with quick hospital and MRT access.", "photos": ["https://placehold.co/800x600?text=SG-021"],
+    "description": "Practical apartment with quick hospital and MRT access.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1560448075-bb485b067938.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 120, "deposit_amount": 3250, "laundry_frequency_per_week": 3, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   },
   {
@@ -172,7 +172,7 @@
     "title": "Three-bedroom near Buona Vista interchange", "property_name": "Biopolis Gardens", "address": "25 North Buona Vista Drive, Buona Vista",
     "rent": 3950, "bedrooms": 3, "bathrooms": 2, "sqft": 1012, "furnished": true, "available_from": "2026-08-30",
     "latitude": 1.3077, "longitude": 103.7892, "nearest_mrt": "Buona Vista", "mrt_minutes": 6, "contact_id": "C-022",
-    "description": "Flexible third room, excellent transport and research-hub access.", "photos": ["https://placehold.co/800x600?text=SG-022"],
+    "description": "Flexible third room, excellent transport and research-hub access.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1505693416388-ac5ce068fe85.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 210, "deposit_amount": 3950, "laundry_frequency_per_week": 4, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   },
   {
@@ -180,7 +180,7 @@
     "title": "Queenstown family apartment", "property_name": "Commonwealth Towers East", "address": "90 Commonwealth Avenue, Queenstown",
     "rent": 3850, "bedrooms": 3, "bathrooms": 2, "sqft": 980, "furnished": true, "available_from": "2026-08-17",
     "latitude": 1.3023, "longitude": 103.7981, "nearest_mrt": "Commonwealth", "mrt_minutes": 4, "contact_id": "C-023",
-    "description": "Well-connected three-bedroom with practical family layout.", "photos": ["https://placehold.co/800x600?text=SG-023"],
+    "description": "Well-connected three-bedroom with practical family layout.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1522708323590-d24dbb6b0267.jpg"],
     "cooking_allowed": true, "visitors_allowed": false, "utility_fee": 170, "deposit_amount": 3850, "laundry_frequency_per_week": 3, "fridge_usage": "SHARED", "shared_bathroom_count": 1, "additional_photos_available": true
   },
   {
@@ -188,7 +188,7 @@
     "title": "Holland Village one-bedroom walk-up", "property_name": "Chip Bee Court", "address": "22 Jalan Merah Saga, Holland Village",
     "rent": 3150, "bedrooms": 1, "bathrooms": 1, "sqft": 560, "furnished": false, "available_from": null,
     "latitude": 1.3117, "longitude": 103.7948, "nearest_mrt": "Holland Village", "mrt_minutes": 5, "contact_id": "C-024",
-    "description": "Character apartment in a low-rise neighbourhood setting.", "photos": ["https://placehold.co/800x600?text=SG-024"],
+    "description": "Character apartment in a low-rise neighbourhood setting.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1560448075-bb485b067938.jpg"],
     "cooking_allowed": false, "visitors_allowed": true, "utility_fee": 110, "deposit_amount": 3150, "laundry_frequency_per_week": 1, "fridge_usage": "NONE", "shared_bathroom_count": 1, "additional_photos_available": false
   },
   {
@@ -196,7 +196,7 @@
     "title": "Two-bedroom at Labrador fringe", "property_name": "Harbour Green", "address": "44 Alexandra Road, Queenstown",
     "rent": 3550, "bedrooms": 2, "bathrooms": 2, "sqft": 812, "furnished": true, "available_from": "2026-11-01",
     "latitude": 1.2812, "longitude": 103.8010, "nearest_mrt": "Labrador Park", "mrt_minutes": 8, "contact_id": "C-025",
-    "description": "Contemporary home near waterfront business parks.", "photos": ["https://placehold.co/800x600?text=SG-025"],
+    "description": "Contemporary home near waterfront business parks.", "photos": ["http://127.0.0.1:3000/listing-photos/photo-1505693416388-ac5ce068fe85.jpg"],
     "cooking_allowed": true, "visitors_allowed": true, "utility_fee": 200, "deposit_amount": 3550, "laundry_frequency_per_week": 3, "fridge_usage": "PRIVATE", "shared_bathroom_count": 0, "additional_photos_available": true
   }
 ]

@@ -22,7 +22,7 @@ def test_apply_demo_replies_updates_facts_and_card_states_deterministically() ->
         json={
             "session_id": "SESSION_001",
             "listing_ids": ["CSV_001", "CSV_002", "CSV_003"],
-            "channel": "WHATSAPP",
+            "channel": "SIMULATOR",
         },
     ).status_code == 200
 
@@ -77,14 +77,14 @@ def test_non_ambiguous_partial_reply_updates_card_to_partial_state() -> None:
     assert card["answer_progress"] > 1
 
 
-def test_follow_up_endpoint_stores_generated_message_without_sending_whatsapp() -> None:
+def test_follow_up_endpoint_stores_generated_message_without_sending() -> None:
     client.post("/api/imports/seed")
     client.post(
         "/api/outreach/start",
         json={
             "session_id": "SESSION_001",
             "listing_ids": ["CSV_002"],
-            "channel": "WHATSAPP",
+            "channel": "SIMULATOR",
         },
     )
     client.post("/api/outreach/demo-replies/apply")

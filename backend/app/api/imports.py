@@ -111,12 +111,6 @@ def import_seed_listings() -> ImportSummary:
 def reset_demo(request: DemoResetRequest) -> DemoResetResponse:
     """Destructively restore the local demo database to its seed state."""
 
-    if settings.messaging_mode.casefold() != "simulator":
-        raise HTTPException(
-            status_code=403,
-            detail="Demo reset is only available in simulator mode",
-        )
-
     try:
         return DemoResetResponse.model_validate(
             reset_demo_state(include_demo_replies=request.apply_demo_replies)

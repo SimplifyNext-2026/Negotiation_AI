@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NegotiationDemo } from "../components/negotiation/NegotiationDemo";
 import { ChatPanel } from "../components/chat/ChatPanel";
 import { PropertyWorkspace } from "../components/properties/PropertyWorkspace";
 import {
@@ -218,7 +219,7 @@ export default function Page() {
     pending.conversation ||= [
       "MESSAGE_SENT",
       "MESSAGE_SEND_FAILED",
-      "MESSAGE_DELIVERY_UPDATED",
+      "NEGOTIATION_UPDATED",
       "MESSAGE_RECEIVED",
       "FOLLOW_UP_REQUIRED"
     ].includes(eventType);
@@ -293,6 +294,11 @@ export default function Page() {
           {resetError ? <span className="resetNotice error" role="alert">{resetError}</span> : null}
         </div>
       </header>
+      {importState.status === "error" ? <div className="connectionBanner" role="alert">
+        <p>{importState.message}</p>
+        <button type="button" onClick={() => void loadApprovedListings()}>Retry connection</button>
+      </div> : null}
+      {demoSessionId ? <NegotiationDemo key={`negotiation-${demoGeneration}`} sessionId={demoSessionId} listings={listingSessionId ? allListings : []} available={importState.status === "ready" && listingState.status === "ready"} /> : null}
       <section className="split">
         {demoSessionId ? (
           <ChatPanel

@@ -65,7 +65,7 @@ def test_all_mvp_state_survives_store_reinstantiation(
         json={
             "session_id": "SESSION_RESTART",
             "listing_ids": ["CSV_002"],
-            "channel": "WHATSAPP",
+            "channel": "SIMULATOR",
         },
     ).status_code == 200
     assert client.post(

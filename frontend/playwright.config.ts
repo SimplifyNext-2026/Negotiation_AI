@@ -23,7 +23,8 @@ export default defineConfig({
       cwd: repositoryRoot,
       env: {
         DATABASE_PATH: testDatabase,
-        MESSAGING_MODE: "simulator"
+        ANTHROPIC_API_KEY: "",
+        SIMULATOR_RESPONSE_DELAY_MS: "0",
       },
       url: "http://127.0.0.1:8000/health",
       reuseExistingServer: false,
