@@ -13,6 +13,8 @@ from backend.app.api import (
     requirements,
     websocket,
 )
+from backend.app.config import settings
+from backend.app.persistence.database import store
 
 
 @asynccontextmanager
@@ -28,7 +30,7 @@ app = FastAPI(title="Agentic Property Negotiation Demo", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=settings.cors_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -46,6 +48,13 @@ app.include_router(requirements.router)
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    with store.connect() as connection:
+        connection.execute("SELECT 1").fetchone()
+    return {"status": "ready", "database": "reachable"}
 
 app.include_router(negotiations.router)
 app.include_router(simulator.router)
