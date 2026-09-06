@@ -10,6 +10,7 @@ $stackName = "negotiation-ai-$EnvironmentName"
 $parameterName = "/negotiation-ai/$EnvironmentName/anthropic-api-key"
 $templatePath = Join-Path $PSScriptRoot "..\infrastructure\aws\cloudformation.yml"
 $profileArguments = if ($Profile) { @("--profile", $Profile) } else { @() }
+$repository = gh api repos/SimplifyNext-2026/Negotiation_AI | ConvertFrom-Json
 
 if (-not (Get-Command aws -ErrorAction SilentlyContinue)) {
     throw "AWS CLI v2 is required. Install it, authenticate, and rerun this script."
@@ -30,6 +31,8 @@ aws cloudformation deploy `
     --parameter-overrides `
         "EnvironmentName=$EnvironmentName" `
         "AnthropicParameterName=$parameterName" `
+        "GitHubOwnerId=$($repository.owner.id)" `
+        "GitHubRepositoryId=$($repository.id)" `
         "ExistingGitHubOidcProviderArn=$ExistingGitHubOidcProviderArn" `
     --tags "Application=negotiation-ai-$EnvironmentName" "Environment=$EnvironmentName"
 
