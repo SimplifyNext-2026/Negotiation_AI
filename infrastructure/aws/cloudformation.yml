@@ -22,6 +22,16 @@ Parameters:
   GitHubRepository:
     Type: String
     Default: Negotiation_AI
+  GitHubOwnerId:
+    Type: String
+    Default: "319484951"
+    AllowedPattern: "[0-9]+"
+    Description: Immutable numeric ID of the GitHub repository owner.
+  GitHubRepositoryId:
+    Type: String
+    Default: "1341860098"
+    AllowedPattern: "[0-9]+"
+    Description: Immutable numeric ID of the GitHub repository.
   ExistingGitHubOidcProviderArn:
     Type: String
     Default: ""
@@ -308,7 +318,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOwner}/${GitHubRepository}:ref:refs/heads/main
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOwner}@${GitHubOwnerId}/${GitHubRepository}@${GitHubRepositoryId}:ref:refs/heads/main
       Policies:
         - PolicyName: PublishAndDeploy
           PolicyDocument:

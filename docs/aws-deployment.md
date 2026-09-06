@@ -23,6 +23,11 @@ the Anthropic key as a `SecureString` and the instance reads it only at deploy
 time. The key is never included in the image, CloudFormation template, browser
 bundle, GitHub secret, or application logs.
 
+The deployment role trusts GitHub's immutable OIDC subject, including the
+numeric owner and repository IDs. The bootstrap script reads those IDs from the
+GitHub API so repository or organization renames cannot transfer deployment
+access to a different repository.
+
 The public hostname uses the free third-party `sslip.io` DNS service and Caddy
 obtains and renews its public TLS certificate. Keep the Elastic IP attached. If
 that DNS dependency is undesirable, point a controlled Route 53 name at the
