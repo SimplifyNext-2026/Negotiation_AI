@@ -1,0 +1,367 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Low-cost judging environment for the Negotiation AI demo.
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: judging
+    AllowedPattern: "[a-z0-9-]+"
+  InstanceType:
+    Type: String
+    Default: t3a.nano
+    AllowedValues: [t3a.nano, t3.nano]
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  AnthropicParameterName:
+    Type: String
+    Default: /negotiation-ai/judging/anthropic-api-key
+  GitHubOwner:
+    Type: String
+    Default: SimplifyNext-2026
+  GitHubRepository:
+    Type: String
+    Default: Negotiation_AI
+  ExistingGitHubOidcProviderArn:
+    Type: String
+    Default: ""
+    Description: Leave empty to create the account-level GitHub Actions OIDC provider.
+
+Conditions:
+  CreateGitHubOidcProvider: !Equals [!Ref ExistingGitHubOidcProviderArn, ""]
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.42.0.0/24
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags:
+        - Key: Name
+          Value: !Sub negotiation-ai-${EnvironmentName}
+        - Key: Application
+          Value: !Sub negotiation-ai-${EnvironmentName}
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.42.0.0/27
+      MapPublicIpOnLaunch: true
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags:
+        - Key: Name
+          Value: !Sub negotiation-ai-${EnvironmentName}-public
+        - Key: Application
+          Value: !Sub negotiation-ai-${EnvironmentName}
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Application
+          Value: !Sub negotiation-ai-${EnvironmentName}
+
+  PublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  PublicRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      SubnetId: !Ref PublicSubnet
+
+  ApplicationSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Public HTTPS only; administration uses Systems Manager.
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: ACME HTTP challenge and HTTPS redirect
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+          Description: Public judging application
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Application
+          Value: !Sub negotiation-ai-${EnvironmentName}
+
+  ContainerRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Sub negotiation-ai-${EnvironmentName}
+      EmptyOnDelete: true
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      EncryptionConfiguration:
+        EncryptionType: AES256
+      LifecyclePolicy:
+        LifecyclePolicyText: >-
+          {"rules":[{"rulePriority":1,"description":"Keep the ten newest images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":10},"action":{"type":"expire"}}]}
+      Tags:
+        - Key: Application
+          Value: !Sub negotiation-ai-${EnvironmentName}
+
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub negotiation-ai-${EnvironmentName}-instance
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: PullImageAndReadSecret
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:BatchGetImage
+                Resource: !GetAtt ContainerRepository.Arn
+              - Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AnthropicParameterName}
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref InstanceRole]
+
+  PublicIp:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Application
+          Value: !Sub negotiation-ai-${EnvironmentName}
+
+  ApplicationInstance:
+    Type: AWS::EC2::Instance
+    DependsOn: PublicRoute
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref InstanceProfile
+      SubnetId: !Ref PublicSubnet
+      SecurityGroupIds: [!Ref ApplicationSecurityGroup]
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            DeleteOnTermination: true
+            Encrypted: true
+            VolumeSize: 8
+            VolumeType: gp3
+      Tags:
+        - Key: Name
+          Value: !Sub negotiation-ai-${EnvironmentName}
+        - Key: Application
+          Value: !Sub negotiation-ai-${EnvironmentName}
+        - Key: Environment
+          Value: !Ref EnvironmentName
+      UserData:
+        Fn::Base64:
+          !Sub
+            - |
+              #!/bin/bash
+              set -euo pipefail
+              fallocate -l 1G /swapfile
+              chmod 0600 /swapfile
+              mkswap /swapfile
+              swapon /swapfile
+              printf '/swapfile swap swap defaults 0 0\n' >> /etc/fstab
+              dnf install -y docker
+              systemctl enable --now docker
+              mkdir -p /opt/negotiation-ai
+
+              cat > /opt/negotiation-ai/config <<'CONFIG'
+              AWS_REGION=${AWS::Region}
+              ECR_REGISTRY=${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}
+              SECRET_PARAMETER=${AnthropicParameterName}
+              PUBLIC_DOMAIN=${PublicIpAddress}.sslip.io
+              CONFIG
+              printf '%s\n' '${RepositoryUri}:latest' > /opt/negotiation-ai/image-uri
+
+              cat > /opt/negotiation-ai/Caddyfile <<'CADDY'
+              ${PublicIpAddress}.sslip.io {
+                encode zstd gzip
+                header {
+                  Strict-Transport-Security "max-age=31536000; includeSubDomains"
+                  X-Content-Type-Options "nosniff"
+                  Referrer-Policy "strict-origin-when-cross-origin"
+                }
+                reverse_proxy negotiation-ai-app:8080
+              }
+              CADDY
+
+              cat > /opt/negotiation-ai/deploy.sh <<'DEPLOY'
+              #!/bin/bash
+              set -euo pipefail
+              source /opt/negotiation-ai/config
+              image_uri="$(cat /opt/negotiation-ai/image-uri)"
+              anthropic_key="$(aws ssm get-parameter --region "$AWS_REGION" --name "$SECRET_PARAMETER" --with-decryption --query Parameter.Value --output text)"
+              test -n "$anthropic_key"
+
+              umask 077
+              {
+                printf 'ANTHROPIC_API_KEY=%s\n' "$anthropic_key"
+                printf 'ANTHROPIC_MODEL=claude-haiku-4-5-20251001\n'
+                printf 'ANTHROPIC_STRATEGY_MODEL=claude-haiku-4-5-20251001\n'
+                printf 'ANTHROPIC_MAX_TOKENS=4096\n'
+                printf 'DATABASE_PATH=/state/negotiation_ai.sqlite3\n'
+                printf 'CORS_ALLOWED_ORIGINS=https://%s\n' "$PUBLIC_DOMAIN"
+                printf 'SIMULATOR_RESPONSE_DELAY_MS=1000\n'
+                printf 'MAX_NEGOTIATION_ROUNDS=5\n'
+              } > /opt/negotiation-ai/app.env
+
+              aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+              docker pull "$image_uri"
+              docker network inspect negotiation-ai >/dev/null 2>&1 || docker network create negotiation-ai
+              docker rm -f negotiation-ai-app negotiation-ai-caddy >/dev/null 2>&1 || true
+              docker run -d --name negotiation-ai-app --restart unless-stopped \
+                --network negotiation-ai -p 127.0.0.1:8080:8080 --env-file /opt/negotiation-ai/app.env \
+                -v negotiation-ai-state:/state "$image_uri"
+              docker run -d --name negotiation-ai-caddy --restart unless-stopped \
+                --network negotiation-ai -p 80:80 -p 443:443 \
+                -v /opt/negotiation-ai/Caddyfile:/etc/caddy/Caddyfile:ro \
+                -v negotiation-ai-caddy-data:/data -v negotiation-ai-caddy-config:/config \
+                caddy:2.10-alpine
+
+              for attempt in $(seq 1 30); do
+                if curl --fail --silent "http://127.0.0.1:8080/ready" >/dev/null 2>&1; then
+                  exit 0
+                fi
+                sleep 2
+              done
+              docker logs negotiation-ai-app --tail 100
+              exit 1
+              DEPLOY
+              chmod 0700 /opt/negotiation-ai/deploy.sh
+              /opt/negotiation-ai/deploy.sh || true
+            - PublicIpAddress: !GetAtt PublicIp.PublicIp
+              RepositoryUri: !GetAtt ContainerRepository.RepositoryUri
+
+  PublicIpAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt PublicIp.AllocationId
+      InstanceId: !Ref ApplicationInstance
+
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateGitHubOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+      ThumbprintList: [6938fd4d98bab03faadb97b34396831e3780aea1]
+      Tags:
+        - Key: Application
+          Value: !Sub negotiation-ai-${EnvironmentName}
+
+  GitHubDeploymentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub negotiation-ai-${EnvironmentName}-github-deploy
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If [CreateGitHubOidcProvider, !Ref GitHubOidcProvider, !Ref ExistingGitHubOidcProviderArn]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOwner}/${GitHubRepository}:ref:refs/heads/main
+      Policies:
+        - PolicyName: PublishAndDeploy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:CompleteLayerUpload
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:InitiateLayerUpload
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                Resource: !GetAtt ContainerRepository.Arn
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}::document/AWS-RunShellScript
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                Condition:
+                  StringEquals:
+                    ssm:resourceTag/Application: !Sub negotiation-ai-${EnvironmentName}
+              - Effect: Allow
+                Action:
+                  - ssm:GetCommandInvocation
+                  - ssm:ListCommandInvocations
+                  - ssm:DescribeInstanceInformation
+                  - ec2:DescribeInstances
+                  - ec2:DescribeAddresses
+                Resource: "*"
+
+Outputs:
+  ApplicationUrl:
+    Value: !Sub
+      - https://${Address}.sslip.io
+      - Address: !GetAtt PublicIp.PublicIp
+  HealthUrl:
+    Value: !Sub
+      - https://${Address}.sslip.io/health
+      - Address: !GetAtt PublicIp.PublicIp
+  ReadinessUrl:
+    Value: !Sub
+      - https://${Address}.sslip.io/ready
+      - Address: !GetAtt PublicIp.PublicIp
+  InstanceId:
+    Value: !Ref ApplicationInstance
+  ContainerRepositoryUri:
+    Value: !GetAtt ContainerRepository.RepositoryUri
+  GitHubDeploymentRoleArn:
+    Value: !GetAtt GitHubDeploymentRole.Arn
+  AnthropicParameter:
+    Value: !Ref AnthropicParameterName

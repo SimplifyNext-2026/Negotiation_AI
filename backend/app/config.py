@@ -20,6 +20,12 @@ class Settings(BaseModel):
     anthropic_strategy_model: str = "claude-haiku-4-5-20251001"
     anthropic_max_tokens: int = 4096
     mock_listings_path: Path = project_root / "backend" / "data" / "listings.json"
+    cors_allowed_origins: list[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -35,6 +41,10 @@ class Settings(BaseModel):
 
         configured_listings_path = configured("LISTINGS_PATH")
         configured_database_path = configured("DATABASE_PATH")
+        configured_origins = configured(
+            "CORS_ALLOWED_ORIGINS",
+            "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173",
+        )
         database_path = (
             Path(configured_database_path)
             if configured_database_path
@@ -63,6 +73,11 @@ class Settings(BaseModel):
                 if configured_listings_path
                 else project_root / "backend" / "data" / "listings.json"
             ),
+            cors_allowed_origins=[
+                origin.strip()
+                for origin in (configured_origins or "").split(",")
+                if origin.strip()
+            ],
         )
 
 

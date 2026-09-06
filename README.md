@@ -14,7 +14,8 @@ Windows PowerShell:
 py -3 -m venv .venv
 npm run setup:backend
 npm ci
-$env:ANTHROPIC_API_KEY = ""
+Copy-Item .env.example .env
+Copy-Item frontend/.env.example frontend/.env.local
 npm run dev
 ```
 
@@ -24,7 +25,8 @@ macOS/Linux:
 python3 -m venv .venv
 npm run setup:backend
 npm ci
-export ANTHROPIC_API_KEY=""
+cp .env.example .env
+cp frontend/.env.example frontend/.env.local
 npm run dev
 ```
 
@@ -32,11 +34,17 @@ Dependency installation needs package access once. After installation, the demo 
 
 To run separately:
 
-No `.env` file is needed. Optional settings are described in `.env.example`;
-an explicitly empty environment key overrides a locally configured LLM key.
+The `.env` files are optional because the local defaults use ports 8000 and
+3000, but copying the examples makes the proxy and offline Claude fallback
+explicit. An empty environment key overrides a locally configured LLM key.
 The npm Python commands select the Windows or POSIX interpreter inside `.venv`.
 Follow [the canonical judging guide](docs/simulator-validation.md) for the complete
 two-run scenario, expected outputs, timing, and recovery steps.
+
+The copied local files keep FastAPI on `127.0.0.1:8000` and point the Next.js
+same-origin `/api` proxy at it. If the frontend reports `ECONNREFUSED 127.0.0.1:8000`,
+the backend did not start; create `.venv`, run `npm run setup:backend`, and then
+restart `npm run dev` from the repository root.
 
 ```bash
 # Terminal 1 — backend
@@ -159,6 +167,13 @@ npm run test:ui
 npm --prefix frontend run build
 npm run verify:restart
 ```
+
+## AWS judging environment
+
+The low-cost AWS architecture, bootstrap, secret configuration, deployment,
+verification, rollback, and removal procedures are documented in
+[docs/aws-deployment.md](docs/aws-deployment.md). The deployment keeps the
+browser and API on one HTTPS origin and persists SQLite in a Docker volume.
 
 The backend suite uses an isolated temporary database and zero simulated delay. Simulator tests cover send/receive, all four personalities, multi-round pricing, escalation and all approval choices, rejection, maximum rounds, guardrails, concurrent duplicate requests, restart persistence, rollback/retry, ranking and reset. Browser tests include the complete demo with external requests blocked.
 
