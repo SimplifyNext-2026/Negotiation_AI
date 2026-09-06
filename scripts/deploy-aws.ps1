@@ -1,13 +1,15 @@
 param(
     [string]$Region = "us-east-1",
     [string]$EnvironmentName = "judging",
-    [string]$ExistingGitHubOidcProviderArn = ""
+    [string]$ExistingGitHubOidcProviderArn = "",
+    [string]$Profile = ""
 )
 
 $ErrorActionPreference = "Stop"
 $stackName = "negotiation-ai-$EnvironmentName"
 $parameterName = "/negotiation-ai/$EnvironmentName/anthropic-api-key"
 $templatePath = Join-Path $PSScriptRoot "..\infrastructure\aws\cloudformation.yml"
+$profileArguments = if ($Profile) { @("--profile", $Profile) } else { @() }
 
 if (-not (Get-Command aws -ErrorAction SilentlyContinue)) {
     throw "AWS CLI v2 is required. Install it, authenticate, and rerun this script."
@@ -16,10 +18,11 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     throw "GitHub CLI is required to configure deployment repository variables."
 }
 
-aws sts get-caller-identity --region $Region | Out-Null
-aws ssm get-parameter --region $Region --name $parameterName --query "Parameter.Name" --output text | Out-Null
+aws sts get-caller-identity @profileArguments --region $Region | Out-Null
+aws ssm get-parameter @profileArguments --region $Region --name $parameterName --query "Parameter.Name" --output text | Out-Null
 
 aws cloudformation deploy `
+    @profileArguments `
     --region $Region `
     --stack-name $stackName `
     --template-file $templatePath `
@@ -31,6 +34,7 @@ aws cloudformation deploy `
     --tags "Application=negotiation-ai-$EnvironmentName" "Environment=$EnvironmentName"
 
 $outputs = aws cloudformation describe-stacks `
+    @profileArguments `
     --region $Region `
     --stack-name $stackName `
     --query "Stacks[0].Outputs" `

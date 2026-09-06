@@ -86,6 +86,15 @@ If the account already has the GitHub provider:
   -ExistingGitHubOidcProviderArn arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com
 ```
 
+If AWS credentials are stored under a named profile, add it to either command:
+
+```powershell
+./scripts/deploy-aws.ps1 `
+  -Region us-east-1 `
+  -EnvironmentName judging `
+  -Profile hackathon-profile
+```
+
 The script validates AWS authentication and the existence of the SecureString,
 deploys `infrastructure/aws/cloudformation.yml`, and sets these non-secret
 repository variables:
