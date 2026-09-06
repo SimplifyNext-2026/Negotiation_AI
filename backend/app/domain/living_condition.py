@@ -29,6 +29,7 @@ class LivingConditionFact(BaseModel):
     confidence: float
     verified_at: str
     needs_follow_up: bool = False
+    auto_follow_up_pending: bool = False
     deposit_basis_months: int | None = None
     calculated_amount: int | None = None
     amount_is_calculated: bool = False

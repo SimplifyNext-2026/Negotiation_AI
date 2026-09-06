@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -58,13 +59,18 @@ def get_conversation(listing_id: str) -> list[ConversationMessage]:
 
 @router.post("/{listing_id}/follow-ups", response_model=FollowUpResponse)
 def create_follow_up(listing_id: str, request: FollowUpRequest) -> FollowUpResponse:
+    with store.transaction():
+        return _create_follow_up(listing_id, request)
+
+
+def _create_follow_up(listing_id: str, request: FollowUpRequest) -> FollowUpResponse:
     if listing_id not in store.listings:
         raise HTTPException(status_code=404, detail="Listing not found")
 
     follow_up_messages = [
         message
         for fact in store.facts.get(listing_id, [])
-        if fact.needs_follow_up
+        if fact.needs_follow_up and not fact.auto_follow_up_pending
         for message in [build_follow_up(fact)]
         if message
     ]
@@ -72,14 +78,28 @@ def create_follow_up(listing_id: str, request: FollowUpRequest) -> FollowUpRespo
     if not body:
         raise HTTPException(status_code=422, detail="No follow-up is required for this listing")
 
+    messages = store.messages.get(listing_id, [])
+    existing = next((message for message in messages
+                     if message.message_type == "FOLLOW_UP" and message.body == body), None)
+    if existing is not None:
+        return FollowUpResponse(
+            listing_id=listing_id,
+            message=FollowUpMessageResponse(sender=existing.sender.value, body=existing.body,
+                type="FOLLOW_UP", created_at=existing.created_at or ""),
+            follow_up_count=len(follow_up_messages),
+        )
+    contact = store.contacts.get(listing_id)
     message = ConversationMessage(
+        message_id=f"DRAFT_{uuid4().hex}",
+        listing_id=listing_id,
+        conversation_id=listing_id,
+        contact_id=contact.contact_id if contact else None,
         sender=ConversationSender.AGENT,
         direction=MessageDirection.OUTBOUND,
         body=body,
         message_type="FOLLOW_UP",
         created_at=datetime.now(timezone.utc).isoformat(),
     )
-    messages = store.messages.get(listing_id, [])
     messages.append(message)
     store.messages[listing_id] = messages
     outreach = store.outreach.get(listing_id)

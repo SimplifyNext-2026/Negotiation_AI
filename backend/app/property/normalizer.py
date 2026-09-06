@@ -40,8 +40,7 @@ def normalize_contact(row: dict[str, str]) -> Contact:
         listing_id=row["listing_id"],
         name=row["contact_name"],
         type=row["contact_type"],
-        phone=row["contact_phone"],
-        whatsapp_available=row.get("whatsapp_available", "").lower() == "true",
+        messaging_available=row.get("messaging_available", "").lower() == "true",
     )
 
 
@@ -49,7 +48,7 @@ def normalize_consent(row: dict[str, str]) -> ConsentRecord:
     return ConsentRecord(
         consent_id=f"CONSENT_{row['listing_id']}",
         contact_id=f"CONTACT_{row['listing_id']}",
-        channel="WHATSAPP",
+        channel="SIMULATOR",
         status=ConsentStatus.AUTHORIZED,
         scope="RENTAL_INFORMATION_INQUIRY",
         source="COMPANY_CONFIRMATION",

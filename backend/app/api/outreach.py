@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/outreach", tags=["outreach"])
 class OutreachRequest(BaseModel):
     session_id: str
     listing_ids: list[str]
-    channel: str = "WHATSAPP"
+    channel: str = "SIMULATOR"
 
 
 class DemoReplyRequest(BaseModel):

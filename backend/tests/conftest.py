@@ -6,15 +6,7 @@ import pytest
 # Never allow the test suite to spend against developer credentials from .env.
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["DATABASE_PATH"] = ""
-os.environ["MESSAGING_MODE"] = "simulator"
-os.environ["WHATSAPP_ACCESS_TOKEN"] = ""
-os.environ["WHATSAPP_PHONE_NUMBER_ID"] = ""
-os.environ["WHATSAPP_GRAPH_API_VERSION"] = ""
-os.environ["WHATSAPP_VERIFY_TOKEN"] = ""
-os.environ["WHATSAPP_APP_SECRET"] = ""
-os.environ["WHATSAPP_LIVE_TEST_MODE"] = "false"
-os.environ["WHATSAPP_LIVE_TEST_LISTING_ID"] = ""
-os.environ["WHATSAPP_LIVE_TEST_RECIPIENT"] = ""
+os.environ["SIMULATOR_RESPONSE_DELAY_MS"] = "0"
 
 from backend.app.persistence.database import store
 

@@ -38,6 +38,12 @@ def chat(
     request: ChatRequest,
     requirement_agent: RequirementAgent | None = Depends(get_chat_requirement_agent),
 ) -> ChatResponse:
+    if "negotiat" in request.message.casefold():
+        from backend.app.api.negotiations import start_from_chat
+        try:
+            return ChatResponse.model_validate(start_from_chat(request.session_id, request.message, requirement_agent=requirement_agent))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return ChatResponse.model_validate(
         handle_chat(
             request.session_id,

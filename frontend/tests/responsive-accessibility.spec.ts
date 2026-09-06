@@ -56,7 +56,7 @@ test.describe("desktop layout and accessible controls", () => {
     await expect(page.getByRole("button", { name: "View details for Clementi Common Room" })).toHaveAttribute("aria-expanded", "false");
 
     const livingTab = page.getByRole("tab", { name: "Living Conditions" });
-    const whatsappTab = page.getByRole("tab", { name: "WhatsApp" });
+    const whatsappTab = page.getByRole("tab", { name: "Messages" });
     const timelineTab = page.getByRole("tab", { name: "Contact Timeline" });
     await expect(livingTab).toHaveAttribute("aria-selected", "true");
 
@@ -64,7 +64,7 @@ test.describe("desktop layout and accessible controls", () => {
     await page.keyboard.press("ArrowRight");
     await expect(whatsappTab).toBeFocused();
     await expect(whatsappTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tabpanel", { name: "WhatsApp" })).toBeVisible();
+    await expect(page.getByRole("tabpanel", { name: "Messages" })).toBeVisible();
 
     await page.keyboard.press("End");
     await expect(timelineTab).toBeFocused();
@@ -130,7 +130,7 @@ async function panelBoxes(page: Page) {
 }
 
 async function mockBackend(page: Page) {
-  await page.route("http://127.0.0.1:8000/api/**", async (route) => {
+  await page.route("**/api/**", async (route) => {
     const requestUrl = new URL(route.request().url());
     const { pathname } = requestUrl;
 

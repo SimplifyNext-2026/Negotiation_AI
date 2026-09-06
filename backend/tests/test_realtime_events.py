@@ -121,7 +121,7 @@ def test_outreach_emits_started_and_sent_events() -> None:
             json={
                 "session_id": "SESSION_EVENTS",
                 "listing_ids": ["CSV_001"],
-                "channel": "WHATSAPP",
+                "channel": "SIMULATOR",
             },
         )
         assert response.status_code == 200

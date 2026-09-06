@@ -12,9 +12,9 @@ touches the developer's demo data and never spends API credits.
 """
 
 import argparse
+from contextlib import closing
 import json
 import os
-import signal
 import socket
 import sqlite3
 import subprocess
@@ -53,13 +53,13 @@ class Backend:
     def start(self) -> None:
         environment = dict(os.environ)
         environment["DATABASE_PATH"] = str(self.database_path)
-        environment["MESSAGING_MODE"] = "simulator"
         # Keep the harness deterministic and free: never call Anthropic.
         environment["ANTHROPIC_API_KEY"] = ""
+        environment["SIMULATOR_RESPONSE_DELAY_MS"] = "60000"
         environment["PYTHONPATH"] = str(REPOSITORY_ROOT)
         self.process = subprocess.Popen(
             [
-                str(REPOSITORY_ROOT / ".venv" / "bin" / "python"),
+                sys.executable,
                 "-B",
                 "-m",
                 "uvicorn",
@@ -88,7 +88,10 @@ class Backend:
     def stop(self, how: str) -> None:
         if self.process is None:
             return
-        self.process.send_signal(signal.SIGKILL if how == "kill" else signal.SIGTERM)
+        if how == "kill":
+            self.process.kill()
+        else:
+            self.process.terminate()
         self.process.wait(timeout=30)
         self.process = None
         # The port must actually be free, or "restart" would be a lie.
@@ -102,7 +105,13 @@ class Backend:
 
 
 def build_demo_state(base_url: str) -> str:
-    """Seed, search, contact one listing, take a reply, and request a follow-up."""
+    """Seed, search, contact one listing, take a reply, and request a follow-up.
+
+    The reply names a utility amount so the agent does not open an automatic
+    clarification here; an in-flight question would still be resolving while the
+    before/after snapshots are compared. Visitor access stays ambiguous, which is
+    what the manual follow-up below is for.
+    """
     request("POST", f"{base_url}/api/imports/seed", {})
     chat = request(
         "POST",
@@ -116,7 +125,7 @@ def build_demo_state(base_url: str) -> str:
     request(
         "POST",
         f"{base_url}/api/outreach/start",
-        {"session_id": SESSION_ID, "listing_ids": [listing_id], "channel": "WHATSAPP"},
+        {"session_id": SESSION_ID, "listing_ids": [listing_id], "channel": "SIMULATOR"},
     )
     request(
         "POST",
@@ -124,7 +133,7 @@ def build_demo_state(base_url: str) -> str:
         {
             "listing_id": listing_id,
             "message_id": REPLY_MESSAGE_ID,
-            "text": "Utilities are separate, and the deposit is two months.",
+            "text": "Utilities are $80 per month, the deposit is two months, and visitors depend on approval.",
         },
     )
     request("POST", f"{base_url}/api/listings/{listing_id}/follow-ups", {})
@@ -156,7 +165,7 @@ def snapshot(base_url: str, database_path: Path, listing_id: str) -> dict[str, A
 
 def read_policy_row(database_path: Path) -> dict[str, Any] | None:
     """Read the persisted policy straight from SQLite - durability, not API behaviour."""
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection:
         row = connection.execute(
             "SELECT payload FROM search_policies WHERE key = ?", (SESSION_ID,)
         ).fetchone()
@@ -201,7 +210,7 @@ def main() -> int:
         database_path = Path(temporary_directory.name) / "restart-acceptance.sqlite3"
 
     print(f"database: {database_path}")
-    print(f"stop signal: SIG{'KILL' if args.signal == 'kill' else 'TERM'}\n")
+    print(f"stop method: {'kill' if args.signal == 'kill' else 'terminate'}\n")
 
     backend = Backend(database_path, args.port)
     failures: list[str] = []

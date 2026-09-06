@@ -65,7 +65,7 @@ def test_all_mvp_state_survives_store_reinstantiation(
         json={
             "session_id": "SESSION_RESTART",
             "listing_ids": ["CSV_002"],
-            "channel": "WHATSAPP",
+            "channel": "SIMULATOR",
         },
     ).status_code == 200
     assert client.post(
@@ -73,7 +73,7 @@ def test_all_mvp_state_survives_store_reinstantiation(
         json={
             "listing_id": "CSV_002",
             "message_id": "MSG_RESTART",
-            "text": "Utilities are separate.",
+            "text": "Visitors depend on approval.",
         },
     ).status_code == 200
     assert client.post("/api/listings/CSV_002/follow-ups", json={}).status_code == 200

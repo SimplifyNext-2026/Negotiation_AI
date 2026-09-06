@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 
+from backend.app.domain.negotiation import NegotiationMove
 from backend.app.domain.policy import UserPolicy
 from backend.app.domain.search_policy import UserSearchPolicy
 
@@ -21,3 +22,7 @@ class LLMProvider(ABC):
     def parse_search_policy(self, text: str) -> UserSearchPolicy:
         """Convert one live-chat turn into a validated approved-listing policy."""
         raise LLMProviderError("Live search-policy parsing is not supported")
+
+    def propose_negotiation(self, briefing: str) -> NegotiationMove:
+        """Choose the next counterproposal from one negotiation briefing."""
+        raise LLMProviderError("Negotiation strategy is not supported")

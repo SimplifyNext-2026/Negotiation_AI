@@ -26,8 +26,7 @@ REQUIRED_COLUMNS = {
     "photo_url_3",
     "contact_name",
     "contact_type",
-    "contact_phone",
-    "whatsapp_available",
+    "messaging_available",
     "contact_authorization_reference",
     "data_received_at",
 }
@@ -111,10 +110,8 @@ def _validate_row(
         basis = row.get("deposit_basis", "").casefold()
         if deposit == rent or ("2" in basis and deposit != rent * 2):
             errors.append(_error(row_number, "deposit_amount", "rent_deposit_confusion", "Deposit amount does not match the declared deposit basis"))
-    if not re.match(r"^\+65\d{8}$", row.get("contact_phone", "")):
-        errors.append(_error(row_number, "contact_phone", "invalid_phone", "Contact phone must be a Singapore WhatsApp number"))
-    if row.get("whatsapp_available", "").casefold() not in {"true", "false"}:
-        errors.append(_error(row_number, "whatsapp_available", "invalid_boolean", "WhatsApp availability must be true or false"))
+    if row.get("messaging_available", "").casefold() not in {"true", "false"}:
+        errors.append(_error(row_number, "messaging_available", "invalid_boolean", "Messaging availability must be true or false"))
     if not row.get("contact_authorization_reference", "").strip():
         errors.append(_error(row_number, "contact_authorization_reference", "missing_authorization", "Missing contact authorization reference"))
 

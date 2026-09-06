@@ -1,3 +1,7 @@
+import asyncio
+from contextlib import asynccontextmanager, suppress
+from backend.app.negotiation.worker import run_worker
+from backend.app.api import negotiations, simulator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.api import (
@@ -9,10 +13,18 @@ from backend.app.api import (
     requirements,
     websocket,
 )
-from backend.app.whatsapp import webhook
 
 
-app = FastAPI(title="Agentic Rental Search Demo")
+@asynccontextmanager
+async def lifespan(app):
+    task = asyncio.create_task(run_worker())
+    yield
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
+
+
+app = FastAPI(title="Agentic Property Negotiation Demo", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -28,10 +40,12 @@ app.include_router(listings.router)
 app.include_router(outreach.router)
 app.include_router(conversations.router)
 app.include_router(websocket.router)
-app.include_router(webhook.router)
 app.include_router(requirements.router)
 
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+app.include_router(negotiations.router)
+app.include_router(simulator.router)

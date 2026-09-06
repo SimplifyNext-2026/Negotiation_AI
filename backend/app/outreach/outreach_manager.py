@@ -9,13 +9,13 @@ from backend.app.outreach.question_builder import build_questions
 
 
 def prepare_outreach(listing: Listing, contact: Contact, consent: ConsentRecord | None, known_fields: set[str]) -> tuple[OutreachSession, str | None]:
-    if not contact.whatsapp_available or not can_contact(consent, "WHATSAPP"):
+    if not contact.messaging_available or not can_contact(consent, "SIMULATOR"):
         return (
             OutreachSession(
                 outreach_id=f"OUT_{listing.listing_id}",
                 listing_id=listing.listing_id,
                 contact_id=contact.contact_id,
-                channel="WHATSAPP",
+                channel="SIMULATOR",
                 status=OutreachStatus.NO_CONSENT,
                 questions_sent=0,
             ),
@@ -29,7 +29,7 @@ def prepare_outreach(listing: Listing, contact: Contact, consent: ConsentRecord 
             outreach_id=f"OUT_{listing.listing_id}",
             listing_id=listing.listing_id,
             contact_id=contact.contact_id,
-            channel="WHATSAPP",
+            channel="SIMULATOR",
             status=OutreachStatus.WAITING_FOR_REPLY,
             questions_sent=len(questions),
             last_message_at=datetime.now(timezone.utc).isoformat(),

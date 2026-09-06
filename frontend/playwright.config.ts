@@ -12,6 +12,8 @@ export default defineConfig({
   // from under each other.
   workers: 1,
   retries: 0,
+  expect: { timeout: 15_000 },
+  timeout: 90_000,
   reporter: "line",
   use: {
     baseURL: "http://127.0.0.1:3000",
@@ -19,11 +21,12 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: ".venv/bin/python -B -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000",
+      command: "node scripts/python.mjs -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000",
       cwd: repositoryRoot,
       env: {
         DATABASE_PATH: testDatabase,
-        MESSAGING_MODE: "simulator"
+        ANTHROPIC_API_KEY: "",
+        SIMULATOR_RESPONSE_DELAY_MS: "0",
       },
       url: "http://127.0.0.1:8000/health",
       reuseExistingServer: false,

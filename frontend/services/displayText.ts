@@ -32,7 +32,7 @@ const SPECIAL_BACKEND_LABELS: Record<string, string> = {
   READ: "Read",
   UNKNOWN: "Unknown",
   COMPANY_APPROVED_CSV: "Approved CSV",
-  WHATSAPP: "WhatsApp",
+  SIMULATOR: "Demo mode",
   FOLLOW_UP: "Follow-up"
 };
 

@@ -35,7 +35,7 @@ def test_outbound_and_inbound_messages_are_normalized_and_linked_to_facts() -> N
         json={
             "session_id": "SESSION_001",
             "listing_ids": ["CSV_001"],
-            "channel": "WHATSAPP",
+            "channel": "SIMULATOR",
         },
     )
     assert outreach.status_code == 200
@@ -57,13 +57,11 @@ def test_outbound_and_inbound_messages_are_normalized_and_linked_to_facts() -> N
     assert outbound["sender"] == "Agent"
     assert outbound["direction"] == "outbound"
     assert outbound["message_id"] == simulator_delivery["message_id"]
-    assert outbound["delivery_status"] == simulator_delivery["status"]
     assert outbound["channel"] == simulator_delivery["channel"]
     assert outbound["created_at"] is not None
     assert inbound["sender"] == "Contact"
     assert inbound["direction"] == "inbound"
     assert inbound["message_id"] == "MSG_CONVERSATION_001"
-    assert inbound["delivery_status"] is None
     assert inbound["created_at"] is not None
 
     facts = client.get("/api/listings/CSV_001/facts").json()
@@ -83,7 +81,7 @@ def test_prepared_follow_up_uses_normalized_conversation_contract() -> None:
         json={
             "listing_id": "CSV_002",
             "message_id": "MSG_NEEDS_FOLLOW_UP",
-            "text": "Utilities are separate.",
+            "text": "Visitors depend on approval.",
         },
     ).status_code == 200
 
@@ -95,7 +93,9 @@ def test_prepared_follow_up_uses_normalized_conversation_contract() -> None:
     assert prepared["sender"] == "Agent"
     assert prepared["direction"] == "outbound"
     assert prepared["message_type"] == "FOLLOW_UP"
-    assert prepared["message_id"] is None
-    assert prepared["delivery_status"] is None
+    assert prepared["message_id"].startswith("DRAFT_")
+    assert prepared["listing_id"] == "CSV_002"
+    assert prepared["conversation_id"] == "CSV_002"
+    assert prepared["contact_id"] == store.contacts["CSV_002"].contact_id
     assert prepared["channel"] is None
     assert prepared["created_at"] is not None

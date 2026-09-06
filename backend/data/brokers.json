@@ -1,0 +1,6 @@
+[
+  {"broker_id":"B01","listing_id":"P01","name":"John Tan","scenario_type":"PRICE_NEGOTIATOR","rules":{"minimum_rent":3300,"counter_rent":3350,"reject_below":3200},"response_delay_ms":500},
+  {"broker_id":"B02","listing_id":"P02","name":"Sarah Lim","scenario_type":"MOVE_IN_CONSTRAINT","rules":{"minimum_rent":3250,"move_in":"Sep 1"},"response_delay_ms":1000},
+  {"broker_id":"B03","listing_id":"P03","name":"Alex Chen","scenario_type":"LEASE_CONSTRAINT","rules":{"short_lease_months":12,"short_lease_rent":3400,"long_lease_months":24,"long_lease_rent":3200},"response_delay_ms":1500},
+  {"broker_id":"B04","listing_id":"P04","name":"Diana Lee","scenario_type":"FIRM","rules":{"asking_rent":3600,"reject_after_rounds":2},"response_delay_ms":500}
+]

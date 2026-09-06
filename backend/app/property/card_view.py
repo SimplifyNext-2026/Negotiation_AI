@@ -64,6 +64,11 @@ def build_listing_card(
         _format_utility,
         prefer_normalized=False,
     )
+    utility_fact = latest_facts.get(LivingConditionField.UTILITY_FEE)
+    if utility_fact and utility_fact.auto_follow_up_pending:
+        utility = "Estimate requested automatically"
+    elif utility_fact and utility_fact.normalized_value == "MONTHLY_ESTIMATE":
+        utility = f"~{utility} (estimate)"
     laundry = _fact_value(
         latest_facts,
         LivingConditionField.LAUNDRY_FREQUENCY,
@@ -287,7 +292,7 @@ def _filter_tags(
     availability = facts.get(LivingConditionField.AVAILABILITY)
     if availability and availability.normalized_value == "AVAILABLE_CONFIRMED":
         tags.append("Available confirmed")
-    if any(fact.needs_follow_up for fact in facts.values()):
+    if any(fact.needs_follow_up and not fact.auto_follow_up_pending for fact in facts.values()):
         tags.append("Needs user review")
     return tags
 

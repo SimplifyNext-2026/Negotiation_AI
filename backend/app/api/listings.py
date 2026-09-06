@@ -27,11 +27,13 @@ def get_listings(session_id: str | None = None) -> list[ListingCard]:
 
 
 @router.get("/{listing_id}", response_model=ListingCard)
-def get_listing(listing_id: str) -> ListingCard:
+def get_listing(listing_id: str, session_id: str | None = None) -> ListingCard:
+    # Refreshing one card has to use the same search policy as the list it sits
+    # in, or its rank, filter tags and match reasons stop matching its neighbours.
     card = next(
         (
             listing
-            for listing in list_session_listings()
+            for listing in list_session_listings(session_id)
             if listing.listing_id == listing_id
         ),
         None,

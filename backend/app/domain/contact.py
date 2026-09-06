@@ -15,8 +15,7 @@ class Contact(BaseModel):
     listing_id: str
     name: str
     type: str
-    phone: str
-    whatsapp_available: bool
+    messaging_available: bool
     source: str = "COMPANY_APPROVED_CSV"
 
 
@@ -27,6 +26,5 @@ class SearchContact(BaseModel):
     name: str
     type: ContactType
     agency: str | None = None
-    phone: str | None = None
-    whatsapp_available: bool = False
+    messaging_available: bool = False
     source: str | None = None

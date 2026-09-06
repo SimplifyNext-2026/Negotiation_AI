@@ -781,3 +781,81 @@ button:focus-visible,
     max-width: 94%;
   }
 }
+
+.negotiationDemo { margin: 16px 0; padding: 20px; border: 1px solid #bfd6ce; border-radius: 16px; background: #f5faf7; }
+.negotiationHeading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.negotiationHeading h2 { margin: 0 0 6px; }
+.negotiationHeading p, .demoPrompt { color: #455f54; line-height: 1.5; }
+.negotiationDemo button { background: #17644f; color: white; border: 0; border-radius: 8px; padding: 10px 14px; cursor: pointer; }
+.negotiationDemo button:disabled { opacity: .55; cursor: default; }
+.negotiationDemo button:focus-visible { outline: 3px solid #307ddd; outline-offset: 3px; }
+.brokerGrid { align-items: start; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.brokerConversation { min-width: 0; border: 1px solid #bfd6ce; border-radius: 12px; background: white; overflow: hidden; }
+.brokerConversation > header { padding: 16px; background: #e4f0eb; }
+.brokerConversation h3 { margin: 0; font-size: 16px; }
+.brokerConversation header p { margin: 6px 0; }
+.brokerMessages { height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px; background: #f0eee8; }
+.brokerMessages .bubble { max-width: 78%; width: fit-content; min-width: 0; margin: 0; flex-shrink: 0; overflow-wrap: anywhere; }
+.brokerMessages .bubble.outbound { align-self: flex-end; background: #daf1e3; }
+.brokerMessages .bubble.inbound { align-self: flex-start; background: #fff; }
+.brokerMessages p { line-height: 1.5; white-space: pre-wrap; margin: 6px 0; }
+.brokerMessages time { font-size: 11px; color: #526359; }
+.negotiationStatus { padding: 0 14px; font-size: 12px; font-weight: 700; }
+.negotiationStatus.DEAL_FOUND { color: #126645; }
+.negotiationStatus.USER_ESCALATION { color: #84530b; }
+.brokerWaiting { padding: 0 14px; color: #17644f; }
+.approvalCard { padding: 14px; background: #fff3d4; }
+.approvalCard h4 { margin: 0; }
+.approvalActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.negotiationSummary { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.negotiationSummary li { margin: 8px 0; line-height: 1.5; }
+.negotiationActivity { max-height: 210px; overflow: auto; font-size: 13px; }
+@media (max-width: 1000px) { .brokerGrid { grid-template-columns: 1fr; } .negotiationSummary { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .negotiationHeading { align-items: flex-start; flex-direction: column; } .negotiationDemo { padding: 12px; } }
+
+.connectionBanner { margin: 16px 0; padding: 16px; border: 1px solid #d7a660; border-radius: 12px; background: #fff3d4; }
+.connectionBanner p { margin-top: 0; }
+.connectionBanner button { padding: 10px 16px; border-radius: 8px; cursor: pointer; }
+
+.comparisonProgress, .dealComparison { margin: 20px 0; padding: 20px; border: 1px solid #bfd6ce; border-radius: 12px; background: #fff; min-width: 0; }
+.comparisonProgress h3, .dealComparison h3 { margin: 0; }
+.comparisonProgress p, .dealComparison p { line-height: 1.55; }
+.dealComparison header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.dealComparison .comparisonEyebrow { margin: 0 0 6px; color: #17644f; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.comparisonCaveat { color: #526359; font-size: 13px; }
+.comparisonScroll { max-width: 100%; overflow-x: auto; border: 1px solid #d4e2db; border-radius: 8px; }
+.comparisonScroll:focus-visible { outline: 3px solid #307ddd; outline-offset: 3px; }
+.comparisonTable { width: 100%; min-width: 1100px; table-layout: fixed; border-collapse: collapse; font-size: 13px; text-align: left; }
+.comparisonTable caption { padding: 12px; text-align: left; color: #526359; }
+.comparisonTable th, .comparisonTable td { padding: 12px; vertical-align: top; border-top: 1px solid #d4e2db; line-height: 1.5; overflow-wrap: anywhere; }
+.comparisonTable thead { background: #e4f0eb; }
+.comparisonTable tbody th { font-weight: 400; }
+.comparisonTable thead th:nth-child(1) { width: 14%; }
+.comparisonTable thead th:nth-child(2) { width: 9%; }
+.comparisonTable thead th:nth-child(3) { width: 10%; }
+.comparisonTable thead th:nth-child(4) { width: 10%; }
+.comparisonTable thead th:nth-child(5) { width: 10%; }
+.comparisonTable thead th:nth-child(6) { width: 13%; }
+.comparisonTable thead th:nth-child(7) { width: 17%; }
+.comparisonTable thead th:nth-child(8) { width: 17%; }
+.comparisonTable tbody tr:nth-child(even) { background: #f8fbf9; }
+.comparisonTable strong, .comparisonTable small { display: block; }
+.comparisonTable small { margin-top: 6px; color: #526359; }
+.comparisonTable ul { padding-left: 16px; margin: 0; }
+.comparisonTable li + li { margin-top: 8px; }
+.comparisonRank { display: inline-block; color: #17644f; font-weight: 700; margin-bottom: 8px; }
+.comparisonOutcome { display: inline-block; border-radius: 6px; padding: 4px 8px; margin-top: 8px; background: #f0eee8; font-size: 12px; }
+.comparisonOutcome.DEAL_FOUND { color: #126645; background: #daf1e3; }
+@media (max-width: 600px) { .comparisonProgress, .dealComparison { padding: 12px; } }
+@media (max-width: 1000px) {
+  .comparisonScroll { overflow: visible; border: 0; }
+  .comparisonTable { display: block; min-width: 0; }
+  .comparisonTable caption { display: block; padding: 12px 0; }
+  .comparisonTable thead { display: none; }
+  .comparisonTable tbody { display: block; }
+  .comparisonTable tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; border: 1px solid #d4e2db; border-radius: 8px; overflow: hidden; }
+  .comparisonTable tbody th { grid-column: 1 / -1; background: #e4f0eb; border: 0; }
+  .comparisonTable td { min-width: 0; }
+  .comparisonTable td:nth-child(n+6) { grid-column: 1 / -1; }
+  .comparisonTable td::before { display: block; content: attr(data-label); font-weight: 700; margin-bottom: 8px; color: #455f54; }
+}

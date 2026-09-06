@@ -192,6 +192,7 @@ export type LivingConditionFact = {
   confidence: number;
   verified_at: string;
   needs_follow_up: boolean;
+  auto_follow_up_pending?: boolean;
 };
 
 export type ConversationMessage = {
@@ -201,7 +202,6 @@ export type ConversationMessage = {
   body: string;
   message_type: string | null;
   created_at: string | null;
-  delivery_status: string | null;
   channel: string | null;
   source_fact_ids: string[];
 };

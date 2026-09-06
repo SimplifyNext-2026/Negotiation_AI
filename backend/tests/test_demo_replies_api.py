@@ -22,7 +22,7 @@ def test_apply_demo_replies_updates_facts_and_card_states_deterministically() ->
         json={
             "session_id": "SESSION_001",
             "listing_ids": ["CSV_001", "CSV_002", "CSV_003"],
-            "channel": "WHATSAPP",
+            "channel": "SIMULATOR",
         },
     ).status_code == 200
 
@@ -35,7 +35,7 @@ def test_apply_demo_replies_updates_facts_and_card_states_deterministically() ->
     second_body = second.json()
     assert first_body["applied_count"] == 3
     assert first_body["applied"] == ["CSV_001", "CSV_002", "CSV_003"]
-    assert first_body["follow_up_required"] == ["CSV_002", "CSV_003"]
+    assert first_body["follow_up_required"] == ["CSV_003"]
     assert second_body["applied"] == first_body["applied"]
 
     facts = client.get("/api/listings/CSV_001/facts").json()
@@ -56,8 +56,8 @@ def test_apply_demo_replies_updates_facts_and_card_states_deterministically() ->
     assert card["status_label"] == "Information complete"
 
     follow_up_card = client.get("/api/listings/CSV_002").json()
-    assert follow_up_card["status_label"] == "Needs user review"
-    assert "Needs user review" in follow_up_card["filter_tags"]
+    assert follow_up_card["status_label"] == "Waiting for reply"
+    assert "Needs user review" not in follow_up_card["filter_tags"]
 
 
 def test_non_ambiguous_partial_reply_updates_card_to_partial_state() -> None:
@@ -77,29 +77,29 @@ def test_non_ambiguous_partial_reply_updates_card_to_partial_state() -> None:
     assert card["answer_progress"] > 1
 
 
-def test_follow_up_endpoint_stores_generated_message_without_sending_whatsapp() -> None:
+def test_follow_up_endpoint_stores_generated_message_without_sending() -> None:
     client.post("/api/imports/seed")
     client.post(
         "/api/outreach/start",
         json={
             "session_id": "SESSION_001",
-            "listing_ids": ["CSV_002"],
-            "channel": "WHATSAPP",
+            "listing_ids": ["CSV_003"],
+            "channel": "SIMULATOR",
         },
     )
     client.post("/api/outreach/demo-replies/apply")
 
-    response = client.post("/api/listings/CSV_002/follow-ups", json={})
+    response = client.post("/api/listings/CSV_003/follow-ups", json={})
 
     assert response.status_code == 200
     body = response.json()
-    assert body["listing_id"] == "CSV_002"
+    assert body["listing_id"] == "CSV_003"
     assert body["follow_up_count"] >= 1
     assert body["message"]["type"] == "FOLLOW_UP"
-    assert "utilities" in body["message"]["body"].casefold()
+    assert "clarify" in body["message"]["body"].casefold()
     assert "negot" not in body["message"]["body"].casefold()
 
-    conversation = client.get("/api/listings/CSV_002/conversation").json()
+    conversation = client.get("/api/listings/CSV_003/conversation").json()
     assert conversation[-1]["message_type"] == "FOLLOW_UP"
 
 

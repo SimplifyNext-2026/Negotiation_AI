@@ -138,6 +138,10 @@ def _visitor_is_required(text: str) -> bool:
 
 
 def _extract_minimum_count(text: str, field: str) -> int | None:
+    if field == "bedroom":
+        abbreviated = re.search(r"\b([0-9]+)\s*br\b", text)
+        if abbreviated:
+            return int(abbreviated[1])
     plural = f"{field}s"
     patterns = [
         rf"(?:at least|min(?:imum)?(?: of)?)\s*([0-9]+)\s*{plural}?",

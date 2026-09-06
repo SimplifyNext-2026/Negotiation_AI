@@ -8,5 +8,7 @@ export function PhotoCarousel({ listing }: { listing: ListingCard }) {
       </div>
     );
   }
-  return <img className="photo" src={listing.photo} alt={`${listing.title} room photo`} />;
+  // Bundled demo photos follow the frontend's origin, including alternate dev ports.
+  const photo = listing.photo.replace(/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?=\/listing-photos\/)/, "");
+  return <img className="photo" src={photo} alt={`${listing.title} room photo`} />;
 }

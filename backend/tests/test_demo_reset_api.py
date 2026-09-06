@@ -17,7 +17,6 @@ def teardown_function() -> None:
 
 
 def test_demo_reset_restores_clean_seed_state(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "messaging_mode", "simulator")
     assert client.post("/api/imports/seed").status_code == 200
     assert client.post(
         "/api/chat",
@@ -31,11 +30,10 @@ def test_demo_reset_restores_clean_seed_state(monkeypatch) -> None:
         json={
             "session_id": "SESSION_RESET",
             "listing_ids": ["CSV_001"],
-            "channel": "WHATSAPP",
+            "channel": "SIMULATOR",
         },
     ).status_code == 200
     assert client.post("/api/outreach/demo-replies/apply").status_code == 200
-    assert store.claim_webhook_message("MESSAGE_BEFORE_RESET") is True
 
     assert len(store.search_policies) == 1
     assert len(store.outreach) == 1
@@ -60,11 +58,8 @@ def test_demo_reset_restores_clean_seed_state(monkeypatch) -> None:
     assert len(store.outreach) == 0
     assert len(store.messages) == 0
     assert len(store.search_policies) == 0
-    with store.connect() as connection:
-        receipt_count = connection.execute(
-            "SELECT COUNT(*) FROM webhook_receipts"
-        ).fetchone()[0]
-    assert receipt_count == 0
+    assert len(store.pending_replies) == 0
+    assert len(store.broker_states) == 0
 
     initial_card = client.get("/api/listings/CSV_001").json()
     assert initial_card["status_label"] == "Validated"
@@ -72,7 +67,6 @@ def test_demo_reset_restores_clean_seed_state(monkeypatch) -> None:
 
 
 def test_demo_reset_can_optionally_apply_seeded_replies(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "messaging_mode", "simulator")
 
     response = client.post(
         "/api/imports/demo-reset",
@@ -83,19 +77,6 @@ def test_demo_reset_can_optionally_apply_seeded_replies(monkeypatch) -> None:
     body = response.json()
     assert body["import_summary"]["listing_count"] == 50
     assert body["demo_replies"]["applied"] == ["CSV_001", "CSV_002", "CSV_003"]
-    assert body["demo_replies"]["follow_up_required"] == ["CSV_002", "CSV_003"]
+    assert body["demo_replies"]["follow_up_required"] == ["CSV_003"]
     assert len(store.messages) == 3
     assert len(store.facts) == 3
-
-
-def test_demo_reset_is_rejected_outside_simulator_mode(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "messaging_mode", "whatsapp_cloud")
-
-    response = client.post(
-        "/api/imports/demo-reset",
-        json={"apply_demo_replies": False},
-    )
-
-    assert response.status_code == 403
-    assert response.json()["detail"] == "Demo reset is only available in simulator mode"
-    assert len(store.listings) == 0
