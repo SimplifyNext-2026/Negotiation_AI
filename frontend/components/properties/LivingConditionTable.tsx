@@ -30,17 +30,25 @@ const fieldLabels: Record<string, string> = {
 
 export function LivingConditionTable({
   listing,
-  loadState
+  loadState,
+  onRetry,
+  onShowSource
 }: {
   listing: ListingCard;
   loadState: FactLoadState;
+  onRetry: () => void;
+  onShowSource: (messageId: string) => void;
 }) {
   if (loadState.status === "loading") {
-    return <p className="tableState">Loading backend facts...</p>;
+    return <p className="tableState" aria-live="polite">Loading fact evidence...</p>;
   }
 
   if (loadState.status === "error") {
-    return <p className="tableState error" role="alert">{loadState.message}</p>;
+    return <div className="tableState error" role="alert">
+      <strong>Fact evidence could not be loaded.</strong>
+      <span>{loadState.message}</span>
+      <button type="button" onClick={onRetry}>Retry facts</button>
+    </div>;
   }
 
   const rows = buildRows(listing, loadState.facts);
@@ -59,15 +67,28 @@ export function LivingConditionTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={`${row.field}-${row.source}`} className={row.needsFollowUp ? "followUpRow" : undefined}>
+          {rows.map((row, index) => (
+            <tr key={`${row.field}-${row.source}-${index}`} className={`factQualityRow ${row.quality}`}>
               <td>{row.label}</td>
               <td>{row.value}</td>
               <td>{row.normalized}</td>
-              <td>{row.status}</td>
-              <td>{row.source}</td>
+              <td>
+                <span className={`factQuality ${row.quality}`}>{row.qualityLabel}</span>
+                <small className="factGuidance">{row.status}</small>
+              </td>
+              <td>
+                <span>{row.source}</span>
+                {row.sourceMessageId ? (
+                  <>
+                    <small className="sourceMessageId">Message ID: {row.sourceMessageId}</small>
+                    <button className="sourceEvidenceButton" type="button" onClick={() => onShowSource(row.sourceMessageId!)}>
+                      View source reply
+                    </button>
+                  </>
+                ) : null}
+              </td>
               <td>{row.timestamp}</td>
-              <td>{row.confidence}</td>
+              <td><span className={`confidenceLabel ${row.confidenceTone}`}>{row.confidence}</span></td>
             </tr>
           ))}
         </tbody>
@@ -77,19 +98,30 @@ export function LivingConditionTable({
 }
 
 function buildRows(listing: ListingCard, facts: LivingConditionFact[]) {
-  const factRows = facts.map((fact) => ({
-    field: fact.field,
-    label: fieldLabels[fact.field] ?? formatBackendLabel(fact.field),
-    value: displayValue(fact.value),
-    normalized: displayValue(fact.normalized_value),
-    status: fact.auto_follow_up_pending ? "Estimate requested automatically" : fact.needs_follow_up ? "Follow-up required" : fact.normalized_value === "MONTHLY_ESTIMATE" ? "Estimated" : "Confirmed",
-    source: fact.source_message_id
-      ? `${formatBackendLabel(fact.source_type)} ${fact.source_message_id}`
-      : formatBackendLabel(fact.source_type),
-    timestamp: fact.verified_at,
-    confidence: fact.confidence.toFixed(2),
-    needsFollowUp: fact.needs_follow_up
-  }));
+  const factRows = facts.map((fact) => {
+    const quality = factQuality(fact);
+    return {
+      field: fact.field,
+      label: fieldLabels[fact.field] ?? formatBackendLabel(fact.field),
+      value: displayValue(fact.value),
+      normalized: displayValue(fact.normalized_value),
+      status: fact.auto_follow_up_pending
+        ? "Follow-up sent — waiting for a clearer reply."
+        : quality === "missing"
+          ? "Missing — no usable answer yet; contact the listing to confirm."
+          : quality === "ambiguous"
+            ? "Follow-up required — clarify this reply before relying on it."
+            : fact.normalized_value === "MONTHLY_ESTIMATE"
+              ? "Estimated — usable for comparison, but verify before committing."
+              : "Confirmed — clear enough to use in the comparison.",
+      quality,
+      qualityLabel: quality === "clear" ? "Clear" : quality === "ambiguous" ? "Ambiguous" : "Missing",
+      source: fact.source_message_id ? "Broker reply" : formatBackendLabel(fact.source_type),
+      sourceMessageId: fact.source_message_id,
+      timestamp: fact.verified_at,
+      ...confidenceDisplay(fact.confidence)
+    };
+  });
 
   const depositRow = {
     field: "DEPOSIT_AMOUNT",
@@ -99,10 +131,12 @@ function buildRows(listing: ListingCard, facts: LivingConditionFact[]) {
       : `${listing.currency} ${listing.deposit_amount.toLocaleString()}`,
     normalized: listing.deposit_basis,
     status: "From listing",
+    quality: listing.deposit_amount === null ? "missing" : "clear",
+    qualityLabel: listing.deposit_amount === null ? "Missing" : "Clear",
     source: formatBackendLabel("COMPANY_APPROVED_CSV"),
+    sourceMessageId: null,
     timestamp: listing.last_updated,
-    confidence: "1.00",
-    needsFollowUp: false
+    ...confidenceDisplay(listing.deposit_amount === null ? null : 1)
   };
 
   if (factRows.length > 0) return [...factRows, depositRow];
@@ -113,14 +147,30 @@ function buildRows(listing: ListingCard, facts: LivingConditionFact[]) {
       label,
       value: listing[key],
       normalized: key === "utility" ? utilityType(listing[key]) : listing[key],
-      status: listing[key] === "Unknown" ? "Unknown" : "From listing",
+      status: listing[key] === "Unknown" ? "No value is available; contact the listing to confirm." : "Provided by the approved listing.",
+      quality: listing[key] === "Unknown" ? "missing" : "clear",
+      qualityLabel: listing[key] === "Unknown" ? "Missing" : "Clear",
       source: formatBackendLabel("COMPANY_APPROVED_CSV"),
+      sourceMessageId: null,
       timestamp: listing.last_updated,
-      confidence: listing[key] === "Unknown" ? "Pending" : "1.00",
-      needsFollowUp: false
+      ...confidenceDisplay(listing[key] === "Unknown" ? null : 1)
     })),
     depositRow
   ];
+}
+
+function factQuality(fact: LivingConditionFact): "clear" | "ambiguous" | "missing" {
+  if (displayValue(fact.value) === "Unknown") return "missing";
+  if (fact.needs_follow_up || fact.auto_follow_up_pending) return "ambiguous";
+  return "clear";
+}
+
+function confidenceDisplay(confidence: number | null) {
+  if (confidence === null) return { confidence: "Pending", confidenceTone: "pending" };
+  const percentage = Math.round(confidence * 100);
+  if (confidence >= 0.85) return { confidence: `High (${percentage}%)`, confidenceTone: "high" };
+  if (confidence >= 0.65) return { confidence: `Medium (${percentage}%)`, confidenceTone: "medium" };
+  return { confidence: `Low (${percentage}%)`, confidenceTone: "low" };
 }
 
 function displayValue(value: unknown): string {

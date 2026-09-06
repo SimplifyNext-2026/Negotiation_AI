@@ -31,6 +31,8 @@ export function PropertyDetail({ id, listing, factRefreshVersion, conversationRe
   const [followUpMessage, setFollowUpMessage] = useState<string | null>(null);
   const [followUpError, setFollowUpError] = useState<string | null>(null);
   const [isCreatingFollowUp, setIsCreatingFollowUp] = useState(false);
+  const [factRetryVersion, setFactRetryVersion] = useState(0);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const tabListId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -53,12 +55,13 @@ export function PropertyDetail({ id, listing, factRefreshVersion, conversationRe
     return () => {
       isCurrent = false;
     };
-  }, [listing.listing_id, factRefreshVersion]);
+  }, [listing.listing_id, factRefreshVersion, factRetryVersion]);
 
   useEffect(() => {
     setActiveDetail("living");
     setFollowUpMessage(null);
     setFollowUpError(null);
+    setHighlightedMessageId(null);
   }, [listing.listing_id]);
 
   const facts = factState.status === "ready" ? factState.facts : [];
@@ -127,10 +130,19 @@ export function PropertyDetail({ id, listing, factRefreshVersion, conversationRe
         hidden={activeDetail !== "living"}
         tabIndex={activeDetail === "living" ? 0 : -1}
       >
-        {activeDetail === "living" ? <LivingConditionTable listing={listing} loadState={factState} /> : null}
+        {activeDetail === "living" ? <LivingConditionTable
+          listing={listing}
+          loadState={factState}
+          onRetry={() => setFactRetryVersion((current) => current + 1)}
+          onShowSource={(messageId) => {
+            setHighlightedMessageId(messageId);
+            setActiveDetail("timeline");
+          }}
+        /> : null}
         {activeDetail === "living" && needsFollowUp ? (
-          <div className="followUpPanel">
-            <strong>Follow-up required</strong>
+          <div className="followUpPanel" role="alert">
+            <strong>Review required: ambiguous facts</strong>
+            <span>Prepare a focused clarification before relying on these answers.</span>
             <button type="button" onClick={() => void handleCreateFollowUp()} disabled={isCreatingFollowUp}>
               {isCreatingFollowUp ? "Preparing" : "Prepare follow-up"}
             </button>
@@ -147,7 +159,7 @@ export function PropertyDetail({ id, listing, factRefreshVersion, conversationRe
         tabIndex={activeDetail === "whatsapp" ? 0 : -1}
       >
         {activeDetail === "whatsapp" ? (
-          <WhatsAppThread listingId={listing.listing_id} facts={facts} refreshVersion={conversationRefreshVersion} />
+          <WhatsAppThread listingId={listing.listing_id} facts={facts} refreshVersion={conversationRefreshVersion} focusMessageId={highlightedMessageId} />
         ) : null}
       </div>
       <div
@@ -158,7 +170,7 @@ export function PropertyDetail({ id, listing, factRefreshVersion, conversationRe
         tabIndex={activeDetail === "timeline" ? 0 : -1}
       >
         {activeDetail === "timeline" ? (
-          <WhatsAppThread listingId={listing.listing_id} facts={facts} view="timeline" refreshVersion={conversationRefreshVersion} />
+          <WhatsAppThread listingId={listing.listing_id} facts={facts} view="timeline" refreshVersion={conversationRefreshVersion} focusMessageId={highlightedMessageId} />
         ) : null}
       </div>
     </section>

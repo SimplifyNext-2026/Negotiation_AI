@@ -82,6 +82,11 @@ export function NegotiationDemo({ sessionId, listings, available = true }: {
   const conversations = snapshot.conversations.filter(conversation => comparedIds.has(conversation.listing_id))
     .sort((a, b) => shortlist.findIndex(listing => listing.listing_id === a.listing_id) - shortlist.findIndex(listing => listing.listing_id === b.listing_id));
   const allStarted = shortlist.length > 0 && shortlist.every(listing => conversations.some(conversation => conversation.listing_id === listing.listing_id));
+  const workflowCounts = conversations.reduce((counts, conversation) => {
+    const tone = conversationStateView(conversation.status).tone;
+    counts[tone] = (counts[tone] ?? 0) + 1;
+    return counts;
+  }, {} as Record<string, number>);
   useEffect(() => { setNotice(null); setError(null); }, [shortlistKey]);
 
   async function start() {
@@ -101,6 +106,17 @@ export function NegotiationDemo({ sessionId, listings, available = true }: {
     catch (e) { setError(e instanceof Error ? e.message : "Could not apply decision"); }
     finally { setBusy(false); }
   }
+  async function retryRefresh() {
+    setBusy(true); setError(null); setConnectionError(null);
+    try {
+      const { result, entries } = await refresh();
+      setSnapshot(result); setThreads(Object.fromEntries(entries));
+    } catch (e) {
+      setConnectionError(e instanceof Error ? e.message : "Could not refresh negotiations");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return <section className="negotiationDemo" aria-label="Simulated broker negotiations">
     <div className="negotiationHeading">
@@ -109,15 +125,26 @@ export function NegotiationDemo({ sessionId, listings, available = true }: {
         {busy ? "Working..." : "Run negotiation demo"}
       </button>
     </div>
+    <div className="negotiationWorkflow" aria-label="Negotiation workflow status">
+      <span><strong>{workflowCounts.processing ?? 0}</strong> processing</span>
+      <span><strong>{workflowCounts.waiting ?? 0}</strong> waiting</span>
+      <span className={workflowCounts.review ? "needsReview" : undefined}><strong>{workflowCounts.review ?? 0}</strong> need review</span>
+      <span><strong>{workflowCounts.complete ?? 0}</strong> completed</span>
+    </div>
     {shortlist.length === 0 ? <p className="demoPrompt">Find listings in chat first, then negotiate your top five choices here.</p> : <div className="demoPrompt"><p>Your top {shortlist.length} chat choices. Opening offers start around 10% below asking, within your budget. Lease and move-in changes need your approval.</p><ol>{shortlist.map(listing => <li key={listing.listing_id}>{listing.title} · S${listing.monthly_rent.toLocaleString()}/month</li>)}</ol></div>}
-    {error || connectionError ? <p role="alert">{error ?? connectionError}</p> : null}
+    {error || connectionError ? <div className="operationError" role="alert"><p>{error ?? connectionError}</p><button type="button" onClick={() => void retryRefresh()} disabled={busy}>Retry negotiation status</button></div> : null}
     {notice ? <p role="status">{notice}</p> : null}
     {conversations.length > 0 && snapshot.comparison
       ? <DealComparison comparison={snapshot.comparison} /> : null}
     <div className="brokerGrid">
-      {conversations.map((conversation) => <article className="brokerConversation" key={conversation.conversation_id} aria-label={`Conversation with ${conversation.broker_name}`}>
+      {conversations.map((conversation) => {
+        const stateView = conversationStateView(conversation.status);
+        return <article className="brokerConversation" key={conversation.conversation_id} aria-label={`Conversation with ${conversation.broker_name}`}>
         <header><h3>{conversation.broker_name} · Listing Agent</h3><p>{conversation.listing_name}</p><small>Synthetic broker conversation</small></header>
-        <p className={`negotiationStatus ${conversation.status}`} role="status">{conversation.status.replaceAll("_", " ")} · Round {conversation.rounds}/{conversation.max_rounds}</p>
+        <div className={`negotiationStatus ${stateView.tone} ${conversation.status}`} role="status">
+          <strong>{stateView.label}</strong>
+          <span>{stateView.detail} Round {conversation.rounds}/{conversation.max_rounds}.</span>
+        </div>
         <div className="brokerMessages" ref={node => { panels.current[conversation.conversation_id] = node; }} aria-label={`Messages with ${conversation.broker_name}`}>
           {(threads[conversation.conversation_id] ?? []).map((message) => <div className={`bubble ${message.direction}`} key={message.message_id}>
             <strong>{message.direction === "outbound" ? "Agent" : conversation.broker_name}</strong>
@@ -139,10 +166,20 @@ export function NegotiationDemo({ sessionId, listings, available = true }: {
           </div>
         </div> : null}
         {conversation.status !== "USER_ESCALATION" && conversation.reason ? <p>{conversation.reason}</p> : null}
-      </article>)}
+      </article>;})}
     </div>
     {conversations.length > 0 ? <div className="negotiationSummary">
       <section aria-label="Negotiation agent activity"><h3>Live agent activity</h3><ol className="negotiationActivity">{snapshot.activity.filter(action => conversations.some(conversation => conversation.conversation_id === action.conversation_id)).slice(-12).map((a, i) => <li key={`${a.timestamp}-${i}`}>{snapshot.conversations.find(c => c.conversation_id === a.conversation_id)?.broker_name}: {a.text}</li>)}</ol></section>
     </div> : null}
   </section>;
+}
+
+function conversationStateView(status: string): { tone: "processing" | "waiting" | "review" | "complete"; label: string; detail: string } {
+  if (status === "ACTIVE") return { tone: "processing", label: "Processing reply", detail: "The agent is deciding the next safe action." };
+  if (status === "WAITING_FOR_REPLY") return { tone: "waiting", label: "Waiting for reply", detail: "Outreach was sent and the broker response is pending." };
+  if (status === "USER_ESCALATION") return { tone: "review", label: "Review required", detail: "The agent is paused until you approve or reject the condition." };
+  if (status === "DEAL_FOUND") return { tone: "complete", label: "Completed: opportunity found", detail: "This non-binding outcome is ready to compare." };
+  if (status === "REJECTED") return { tone: "complete", label: "Completed: no agreement", detail: "The broker rejected the negotiation." };
+  if (status === "MAX_NEGOTIATION_ROUNDS") return { tone: "complete", label: "Completed: round limit", detail: "The conversation reached its configured limit." };
+  return { tone: "complete", label: `Completed: ${status.replaceAll("_", " ").toLowerCase()}`, detail: "This conversation is no longer running." };
 }

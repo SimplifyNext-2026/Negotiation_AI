@@ -134,6 +134,30 @@ a {
   background: var(--panel);
 }
 
+.stageBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+  background: #f8faf9;
+  font-size: 13px;
+}
+
+.stageBanner > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.stageBanner span:not(.stageDot) { color: var(--muted); }
+.stageDot { flex: 0 0 auto; width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; background: #6b7280; }
+.stageBanner.processing .stageDot { background: #2563eb; box-shadow: 0 0 0 4px #dbeafe; }
+.stageBanner.waiting .stageDot { background: #d97706; box-shadow: 0 0 0 4px #fef3c7; }
+.stageBanner.review .stageDot { background: #b42318; box-shadow: 0 0 0 4px #fee4e2; }
+.stageBanner.complete .stageDot { background: #16803c; box-shadow: 0 0 0 4px #dcfce7; }
+.workspaceStage { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+
 .chatScroll,
 .workspaceScroll {
   overflow-y: auto;
@@ -546,13 +570,35 @@ button:focus-visible,
   font-size: 13px;
 }
 
+div.tableState,
+div.conversationState {
+  display: grid;
+  gap: 8px;
+}
+
+div.tableState button,
+div.conversationState button {
+  width: fit-content;
+}
+
 .tableState.error {
   color: #b42318;
 }
 
-.followUpRow td {
-  background: #fff8e6;
-}
+.factQualityRow.ambiguous td { background: #fff8e6; }
+.factQualityRow.missing td { background: #fff4f2; }
+.factQuality { display: inline-flex; padding: 3px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+.factQuality.clear { color: #126645; background: #daf1e3; }
+.factQuality.ambiguous { color: #84530b; background: #ffedbd; }
+.factQuality.missing { color: #9f1c15; background: #fee4e2; }
+.factGuidance { display: block; max-width: 210px; margin-top: 5px; color: var(--muted); line-height: 1.35; }
+.confidenceLabel { white-space: nowrap; font-weight: 700; }
+.confidenceLabel.high { color: #126645; }
+.confidenceLabel.medium { color: #84530b; }
+.confidenceLabel.low,
+.confidenceLabel.pending { color: #9f1c15; }
+.sourceEvidenceButton { display: block; margin-top: 6px; padding: 5px 8px; color: #0f5e58; font-size: 11px; }
+.sourceMessageId { display: block; margin-top: 4px; color: var(--muted); overflow-wrap: anywhere; }
 
 .followUpPanel {
   display: grid;
@@ -571,6 +617,8 @@ button:focus-visible,
   font-family: inherit;
   color: var(--ink);
 }
+
+.followUpPanel > span { color: #72520d; }
 
 .followUpPanel p {
   margin: 0;
@@ -694,6 +742,13 @@ button:focus-visible,
   white-space: pre-wrap;
 }
 
+.contactTimeline > li.sourceMessage .timelineContent {
+  border-color: #d38b23;
+  box-shadow: 0 0 0 3px #fff0c2;
+}
+
+.sourceMatch { display: inline-flex; margin-top: 8px; padding: 4px 8px; border-radius: 999px; color: #72520d; background: #fff0c2; font-size: 11px; font-weight: 800; }
+
 .extractedFacts {
   margin-top: 9px;
   padding-top: 8px;
@@ -750,7 +805,8 @@ button:focus-visible,
   }
 
   .activity,
-  .composer {
+  .composer,
+  .stageBanner {
     padding-left: 14px;
     padding-right: 14px;
   }
@@ -789,6 +845,9 @@ button:focus-visible,
 .negotiationDemo button { background: #17644f; color: white; border: 0; border-radius: 8px; padding: 10px 14px; cursor: pointer; }
 .negotiationDemo button:disabled { opacity: .55; cursor: default; }
 .negotiationDemo button:focus-visible { outline: 3px solid #307ddd; outline-offset: 3px; }
+.negotiationWorkflow { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.negotiationWorkflow span { padding: 6px 10px; border: 1px solid #bfd6ce; border-radius: 999px; background: #fff; color: #455f54; font-size: 12px; }
+.negotiationWorkflow .needsReview { border-color: #e6a29c; color: #9f1c15; background: #fff4f2; }
 .brokerGrid { align-items: start; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .brokerConversation { min-width: 0; border: 1px solid #bfd6ce; border-radius: 12px; background: white; overflow: hidden; }
 .brokerConversation > header { padding: 16px; background: #e4f0eb; }
@@ -800,22 +859,32 @@ button:focus-visible,
 .brokerMessages .bubble.inbound { align-self: flex-start; background: #fff; }
 .brokerMessages p { line-height: 1.5; white-space: pre-wrap; margin: 6px 0; }
 .brokerMessages time { font-size: 11px; color: #526359; }
-.negotiationStatus { padding: 0 14px; font-size: 12px; font-weight: 700; }
-.negotiationStatus.DEAL_FOUND { color: #126645; }
-.negotiationStatus.USER_ESCALATION { color: #84530b; }
+.negotiationStatus { display: grid; gap: 4px; margin: 0; padding: 12px 14px; border-block: 1px solid transparent; font-size: 12px; }
+.negotiationStatus strong { font-size: 13px; }
+.negotiationStatus span { color: #526359; line-height: 1.4; }
+.negotiationStatus.processing { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+.negotiationStatus.waiting { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+.negotiationStatus.review { border-color: #fecaca; background: #fff4f2; color: #9f1c15; }
+.negotiationStatus.complete { border-color: #bbf7d0; background: #f0fdf4; color: #126645; }
 .brokerWaiting { padding: 0 14px; color: #17644f; }
 .approvalCard { padding: 14px; background: #fff3d4; }
 .approvalCard h4 { margin: 0; }
 .approvalActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.operationError { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0; padding: 12px; border: 1px solid #e6a29c; border-radius: 8px; background: #fff4f2; color: #9f1c15; }
+.operationError p { margin: 0; }
 .negotiationSummary { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .negotiationSummary li { margin: 8px 0; line-height: 1.5; }
 .negotiationActivity { max-height: 210px; overflow: auto; font-size: 13px; }
 @media (max-width: 1000px) { .brokerGrid { grid-template-columns: 1fr; } .negotiationSummary { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .negotiationHeading { align-items: flex-start; flex-direction: column; } .negotiationDemo { padding: 12px; } }
 
-.connectionBanner { margin: 16px 0; padding: 16px; border: 1px solid #d7a660; border-radius: 12px; background: #fff3d4; }
+.connectionBanner { margin: 16px; padding: 16px; border: 1px solid #d7a660; border-radius: 12px; background: #fff3d4; }
 .connectionBanner p { margin-top: 0; }
 .connectionBanner button { padding: 10px 16px; border-radius: 8px; cursor: pointer; }
+.connectionBanner.realtime { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-block: 10px 0; }
+.connectionBanner.realtime p { margin: 4px 0 0; }
+.connectionBanner.realtime.disconnected { border-color: #e6a29c; background: #fff4f2; }
+.connectionError { color: #9f1c15; font-weight: 700; }
 
 .comparisonProgress, .dealComparison { margin: 20px 0; padding: 20px; border: 1px solid #bfd6ce; border-radius: 12px; background: #fff; min-width: 0; }
 .comparisonProgress h3, .dealComparison h3 { margin: 0; }

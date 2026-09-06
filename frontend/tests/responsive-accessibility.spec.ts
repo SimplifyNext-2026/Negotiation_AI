@@ -72,6 +72,68 @@ test.describe("desktop layout and accessible controls", () => {
     await page.keyboard.press("Home");
     await expect(livingTab).toBeFocused();
   });
+
+  test("distinguishes fact quality and opens the supporting source message", async ({ page }) => {
+    await page.route("**/api/listings/CSV_002/facts", route => route.fulfill({ json: [
+      {
+        fact_id: "FACT_UTILITY",
+        listing_id: "CSV_002",
+        field: "UTILITY_FEE",
+        value: "Separate, amount unclear",
+        normalized_value: null,
+        source_type: "BROKER_MESSAGE",
+        source_message_id: "MSG_UTILITY",
+        confidence: 0.62,
+        verified_at: "2026-08-30T02:00:00Z",
+        needs_follow_up: true,
+        auto_follow_up_pending: false
+      },
+      {
+        fact_id: "FACT_VISITORS",
+        listing_id: "CSV_002",
+        field: "VISITORS_ALLOWED",
+        value: null,
+        normalized_value: null,
+        source_type: "BROKER_MESSAGE",
+        source_message_id: "MSG_UTILITY",
+        confidence: 0.3,
+        verified_at: "2026-08-30T02:00:00Z",
+        needs_follow_up: true,
+        auto_follow_up_pending: false
+      }
+    ] }));
+    await page.route("**/api/listings/CSV_002/conversation", route => route.fulfill({ json: [
+      {
+        message_id: "MSG_UTILITY",
+        sender: "Contact",
+        direction: "inbound",
+        body: "Utilities are separate, but I need to check the amount.",
+        message_type: "REPLY",
+        created_at: "2026-08-30T02:00:00Z",
+        channel: "SIMULATOR",
+        source_fact_ids: ["FACT_UTILITY", "FACT_VISITORS"]
+      }
+    ] }));
+
+    await page.getByRole("button", { name: "View details for West Coast Common Room" }).click();
+    await expect(page.getByText("Ambiguous", { exact: true })).toBeVisible();
+    await expect(page.getByText("Missing", { exact: true })).toBeVisible();
+    await expect(page.getByText("Low (62%)", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "View source reply" }).first().click();
+    await expect(page.getByRole("tab", { name: "Contact Timeline" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("Source evidence for the selected fact")).toBeVisible();
+    await expect(page.getByText("Utilities are separate, but I need to check the amount.")).toBeVisible();
+  });
+
+  test("keeps saved data visible when realtime updates disconnect", async ({ page }) => {
+    await page.route("**/api/events/stream", route => route.abort("connectionrefused"));
+    await page.reload();
+
+    await expect(page.getByRole("heading", { name: "Property Workspace" })).toBeVisible();
+    await expect(page.getByText("Restoring live updates")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reconnect now" })).toBeVisible();
+    await expect(page.getByRole("article")).toHaveCount(2);
+  });
 });
 
 test.describe("mobile layout", () => {

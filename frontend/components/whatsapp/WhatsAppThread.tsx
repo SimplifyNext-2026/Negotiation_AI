@@ -11,13 +11,15 @@ type ConversationLoadState =
   | { status: "ready"; messages: ConversationMessage[] }
   | { status: "error"; message: string };
 
-export function WhatsAppThread({ listingId, facts, view = "thread", refreshVersion = 0 }: {
+export function WhatsAppThread({ listingId, facts, view = "thread", refreshVersion = 0, focusMessageId = null }: {
   listingId: string;
   facts: LivingConditionFact[];
   view?: "thread" | "timeline";
   refreshVersion?: number;
+  focusMessageId?: string | null;
 }) {
   const [loadState, setLoadState] = useState<ConversationLoadState>({ status: "loading" });
+  const [retryVersion, setRetryVersion] = useState(0);
 
   useEffect(() => {
     let isCurrent = true;
@@ -32,12 +34,12 @@ export function WhatsAppThread({ listingId, facts, view = "thread", refreshVersi
         setLoadState({ status: "error", message });
       });
     return () => { isCurrent = false; };
-  }, [listingId, refreshVersion]);
+  }, [listingId, refreshVersion, retryVersion]);
 
   if (loadState.status === "loading") return <p className="conversationState">Loading conversation...</p>;
-  if (loadState.status === "error") return <p className="conversationState error" role="alert">{loadState.message}</p>;
-  if (loadState.messages.length === 0) return <p className="conversationState">No contact activity yet.</p>;
-  if (view === "timeline") return <ContactTimeline messages={loadState.messages} facts={facts} />;
+  if (loadState.status === "error") return <div className="conversationState error" role="alert"><strong>Conversation could not be loaded.</strong><span>{loadState.message}</span><button type="button" onClick={() => setRetryVersion((current) => current + 1)}>Retry conversation</button></div>;
+  if (loadState.messages.length === 0) return <p className="conversationState">No contact activity yet. Use Contact selected to send the first outreach.</p>;
+  if (view === "timeline") return <ContactTimeline messages={loadState.messages} facts={facts} focusMessageId={focusMessageId} />;
 
   return (
     <div className="thread">
@@ -56,7 +58,7 @@ export function WhatsAppThread({ listingId, facts, view = "thread", refreshVersi
   );
 }
 
-function ContactTimeline({ messages, facts }: { messages: ConversationMessage[]; facts: LivingConditionFact[] }) {
+function ContactTimeline({ messages, facts, focusMessageId }: { messages: ConversationMessage[]; facts: LivingConditionFact[]; focusMessageId?: string | null }) {
   const factsById = new Map(facts.map((fact) => [fact.fact_id, fact]));
   const chronologicalMessages = messages
     .map((message, index) => ({ message, index, timestamp: parseTimestamp(message.created_at) }))
@@ -74,7 +76,7 @@ function ContactTimeline({ messages, facts }: { messages: ConversationMessage[];
           .map((factId) => factsById.get(factId))
           .filter((fact): fact is LivingConditionFact => fact !== undefined);
         return (
-          <li key={message.message_id ?? `${message.direction}-${message.created_at ?? index}`}>
+          <li key={message.message_id ?? `${message.direction}-${message.created_at ?? index}`} className={message.message_id === focusMessageId ? "sourceMessage" : undefined}>
             <div className="timelineMarker" aria-hidden="true" />
             <div className="timelineContent">
               <div className="messageHeader">
@@ -83,6 +85,7 @@ function ContactTimeline({ messages, facts }: { messages: ConversationMessage[];
               </div>
               <p>{message.body}</p>
               <MessageMetadata message={message} />
+              {message.message_id === focusMessageId ? <span className="sourceMatch" role="status">Source evidence for the selected fact</span> : null}
               {sourceFacts.length > 0 ? (
                 <div className="extractedFacts">
                   <strong>Facts extracted</strong>
