@@ -57,6 +57,19 @@ export function PropertyWorkspace({
   const selected = listings.find((listing) => listing.listing_id === selectedListingId) ?? listings[0];
   const selectedIds = selected ? [selected.listing_id] : [];
   const topCandidateIds = listings.slice(0, 5).map((listing) => listing.listing_id);
+  const outreachStage = isStartingOutreach
+    ? { tone: "processing", title: "Sending outreach", detail: "The agent is contacting the selected listings." }
+    : isApplyingReplies
+      ? { tone: "processing", title: "Processing replies", detail: "New replies are being linked to facts and evidence." }
+      : replyResult?.follow_up_required.length
+        ? { tone: "review", title: "Review required", detail: `${replyResult.follow_up_required.length} listing${replyResult.follow_up_required.length === 1 ? " needs" : "s need"} clarification.` }
+        : replyResult?.applied_count
+          ? { tone: "complete", title: "Replies processed", detail: "Confirmed facts are ready to compare." }
+          : outreachResult?.waiting.length
+            ? { tone: "waiting", title: "Waiting for replies", detail: `${outreachResult.waiting.length} contact${outreachResult.waiting.length === 1 ? " is" : "s are"} still pending.` }
+            : outreachResult?.sent.length
+              ? { tone: "waiting", title: "Outreach sent", detail: "Messages were sent; apply demo replies or wait for realtime updates." }
+              : { tone: "ready", title: "Ready for outreach", detail: "Select a listing or contact the top five matches." };
 
   async function contactListings(listingIds: string[]) {
     if (listingIds.length === 0 || isStartingOutreach) return;
@@ -162,14 +175,14 @@ export function PropertyWorkspace({
               onClick={() => void contactListings(topCandidateIds)}
               disabled={loadState.status !== "ready" || topCandidateIds.length === 0 || isStartingOutreach || isApplyingReplies}
             >
-              {isStartingOutreach ? "Contacting" : "Contact top 5"}
+              {isStartingOutreach ? "Sending outreach..." : "Contact top 5"}
             </button>
             <button
               type="button"
               onClick={() => void handleApplyDemoReplies()}
               disabled={loadState.status !== "ready" || isStartingOutreach || isApplyingReplies}
             >
-              {isApplyingReplies ? "Applying" : "Apply demo replies"}
+              {isApplyingReplies ? "Processing replies..." : "Apply demo replies"}
             </button>
             <button
               className="primary"
@@ -180,6 +193,10 @@ export function PropertyWorkspace({
               Contact selected
             </button>
           </div>
+        </div>
+        <div className={`stageBanner workspaceStage ${outreachStage.tone}`} aria-live="polite">
+          <span className="stageDot" aria-hidden="true" />
+          <div><strong>{outreachStage.title}</strong><span>{outreachStage.detail}</span></div>
         </div>
         {outreachError ? (
           <p className="outreachNotice error" role="alert">{outreachError}</p>

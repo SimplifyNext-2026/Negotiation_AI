@@ -3,6 +3,7 @@ import path from "node:path";
 
 const repositoryRoot = path.resolve(__dirname, "..");
 const testDatabase = path.resolve(__dirname, "test-results", `demo-flow-${process.pid}.sqlite3`);
+const reuseExistingServer = process.env.PLAYWRIGHT_REUSE_SERVERS === "1";
 
 export default defineConfig({
   testDir: "./tests",
@@ -29,14 +30,14 @@ export default defineConfig({
         SIMULATOR_RESPONSE_DELAY_MS: "0",
       },
       url: "http://127.0.0.1:8000/health",
-      reuseExistingServer: false,
+      reuseExistingServer,
       timeout: 120_000
     },
     {
       command: "npm run dev -- --hostname 127.0.0.1 --port 3000",
       cwd: __dirname,
       url: "http://127.0.0.1:3000",
-      reuseExistingServer: false,
+      reuseExistingServer,
       timeout: 120_000
     }
   ],

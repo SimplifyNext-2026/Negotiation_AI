@@ -47,7 +47,6 @@ export function openEventStream(callbacks: {
     close() {
       for (const [type, listener] of listeners) source.removeEventListener(type, listener);
       source.close();
-      callbacks.onConnectionChange("disconnected");
     }
   };
 }

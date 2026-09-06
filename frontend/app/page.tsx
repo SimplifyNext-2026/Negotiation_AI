@@ -30,6 +30,8 @@ export default function Page() {
   const [listingSessionId, setListingSessionId] = useState<string | null>(null);
   const [followUpListingIds, setFollowUpListingIds] = useState<string[]>([]);
   const [realtimeState, setRealtimeState] = useState<RealtimeConnectionState>("connecting");
+  const [realtimeGeneration, setRealtimeGeneration] = useState(0);
+  const [realtimeRefreshError, setRealtimeRefreshError] = useState<string | null>(null);
   const [factVersions, setFactVersions] = useState<Record<string, number>>({});
   const [conversationVersions, setConversationVersions] = useState<Record<string, number>>({});
   const [demoGeneration, setDemoGeneration] = useState(0);
@@ -42,6 +44,8 @@ export default function Page() {
   const listingSessionIdRef = useRef<string | null>(null);
   const refreshTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pendingRefreshes = useRef(new Map<string, { facts: boolean; conversation: boolean }>());
+  const hasConnectedRef = useRef(false);
+  const visibleListingIdsRef = useRef<string[]>([]);
 
   useEffect(() => {
     const sessionId = loadSessionId();
@@ -105,6 +109,10 @@ export default function Page() {
   }, [demoSessionId, loadApprovedListings]);
 
   const allListings = listingState.status === "ready" ? listingState.listings : [];
+
+  useEffect(() => {
+    visibleListingIdsRef.current = allListings.map((listing) => listing.listing_id);
+  }, [allListings]);
 
   const filteredListings = useMemo(() => {
     if (activeFilter === "All") return allListings;
@@ -250,7 +258,23 @@ export default function Page() {
 
   useEffect(() => {
     const stream = openEventStream({
-      onConnectionChange: setRealtimeState,
+      onConnectionChange: (state) => {
+        const wasConnectedBefore = hasConnectedRef.current;
+        setRealtimeState(state);
+        if (state === "connected") {
+          hasConnectedRef.current = true;
+          setRealtimeRefreshError(null);
+          if (wasConnectedBefore) {
+            void refreshRealtimeListings()
+              .then(() => {
+                const listingIds = visibleListingIdsRef.current;
+                setFactVersions((current) => incrementVersions(current, listingIds));
+                setConversationVersions((current) => incrementVersions(current, listingIds));
+              })
+              .catch(() => setRealtimeRefreshError("Saved data could not be refreshed after reconnecting."));
+          }
+        }
+      },
       onEvent: ({ type, payload }) => {
         if (payload.listing_id && type !== "LISTING_MATCHED" && type !== "AGENT_ACTIVITY") {
           scheduleListingRefresh(payload.listing_id, type);
@@ -266,7 +290,13 @@ export default function Page() {
       refreshTimers.current.clear();
       pendingRefreshes.current.clear();
     };
-  }, [refreshRealtimeListings, scheduleListingRefresh]);
+  }, [realtimeGeneration, refreshRealtimeListings, scheduleListingRefresh]);
+
+  const retryRealtime = useCallback(() => {
+    setRealtimeRefreshError(null);
+    setRealtimeState("connecting");
+    setRealtimeGeneration((current) => current + 1);
+  }, []);
 
   return (
     <main className="shell">
@@ -276,7 +306,7 @@ export default function Page() {
           <p>Synthetic listings and brokers · Offline simulator</p>
         </div>
         <div className="topbarActions">
-          <div className="liveStatus">
+          <div className="liveStatus" aria-live="polite">
             <span className={`realtimeStatus ${realtimeState}`}>
               {realtimeState === "connected" ? "Live" : realtimeState === "connecting" ? "Reconnecting" : "Offline"}
             </span>
@@ -301,6 +331,14 @@ export default function Page() {
           {resetError ? <span className="resetNotice error" role="alert">{resetError}</span> : null}
         </div>
       </header>
+      {importState.status === "ready" && realtimeState !== "connected" ? <div className={`connectionBanner realtime ${realtimeState}`} role={realtimeState === "disconnected" ? "alert" : "status"}>
+        <div>
+          <strong>{realtimeState === "connecting" ? "Restoring live updates" : "Live updates are offline"}</strong>
+          <p>{realtimeState === "connecting" ? "Saved data remains available while the event stream reconnects." : "The current screen may be stale. Reconnect to receive new replies and fact updates."}</p>
+          {realtimeRefreshError ? <p className="connectionError">{realtimeRefreshError}</p> : null}
+        </div>
+        <button type="button" onClick={retryRealtime}>{realtimeState === "connecting" ? "Reconnect now" : "Retry live updates"}</button>
+      </div> : null}
       {importState.status === "error" ? <div className="connectionBanner" role="alert">
         <p>{importState.message}</p>
         <button type="button" onClick={() => void loadApprovedListings()}>Retry connection</button>

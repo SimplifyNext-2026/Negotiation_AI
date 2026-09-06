@@ -108,6 +108,13 @@ export function ChatPanel({
 
   return (
     <section className="chatPanel">
+      <div className={`stageBanner ${isSubmitting ? "processing" : chatActivities.length > 0 ? "complete" : "ready"}`} aria-live="polite">
+        <span className="stageDot" aria-hidden="true" />
+        <div>
+          <strong>{isSubmitting ? "Searching approved listings" : chatActivities.length > 0 ? "Search complete" : "Ready to search"}</strong>
+          <span>{isSubmitting ? "The agent is interpreting your requirements and ranking matches." : chatActivities.length > 0 ? "Review the ranked matches, then start outreach or negotiation." : "Enter an area and maximum monthly budget to begin."}</span>
+        </div>
+      </div>
       <div className="chatScroll" aria-live="polite" aria-label="Chat transcript">
         {messages.map((message) => (
           <div
@@ -119,7 +126,7 @@ export function ChatPanel({
         ))}
         {isSubmitting ? (
           <div className="message agent" aria-label="Assistant is responding">
-            <pre>Thinking...</pre>
+            <pre>Searching and ranking approved listings...</pre>
           </div>
         ) : null}
         {error ? <p className="chatError" role="alert">{error}</p> : null}
