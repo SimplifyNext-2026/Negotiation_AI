@@ -97,6 +97,15 @@ class BrokerSimulator:
         return self.scenarios.get(listing.listing_id) or scenario_for_listing(listing, name)
 
     def reply(self, listing_id: str, message: str, rounds: int, *, scenario: BrokerScenario | None = None) -> str:
+        if "Could you please confirm:" in message:
+            # Information enquiries use the same deterministic fixture through
+            # the queued adapter as the operator's explicit demo-reply control.
+            path = Path(__file__).resolve().parents[3] / "data" / "demo_replies.json"
+            replies = json.loads(path.read_text(encoding="utf-8"))
+            return next(
+                (reply["text"] for reply in replies if reply["listing_id"] == listing_id),
+                "Cooking is allowed. Visitors need approval. Utilities are separate.",
+            )
         if "estimated monthly utility amount" in message.casefold():
             # Synthetic demo answer: never infer an actual fee from the rent.
             return "Utilities are around $80 per month for this room. Billed by actual usage, so that's an estimate."

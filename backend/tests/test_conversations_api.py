@@ -93,6 +93,9 @@ def test_prepared_follow_up_uses_normalized_conversation_contract() -> None:
     assert prepared["sender"] == "Agent"
     assert prepared["direction"] == "outbound"
     assert prepared["message_type"] == "FOLLOW_UP"
-    assert prepared["message_id"] is None
+    assert prepared["message_id"].startswith("DRAFT_")
+    assert prepared["listing_id"] == "CSV_002"
+    assert prepared["conversation_id"] == "CSV_002"
+    assert prepared["contact_id"] == store.contacts["CSV_002"].contact_id
     assert prepared["channel"] is None
     assert prepared["created_at"] is not None

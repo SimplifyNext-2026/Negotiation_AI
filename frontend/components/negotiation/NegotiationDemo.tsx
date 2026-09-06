@@ -104,7 +104,7 @@ export function NegotiationDemo({ sessionId, listings, available = true }: {
 
   return <section className="negotiationDemo" aria-label="Simulated broker negotiations">
     <div className="negotiationHeading">
-      <div><h2>Broker conversations — Demo Mode</h2><p>Local, simulated WhatsApp-style conversations. No external messages are sent.</p></div>
+      <div><h2>Broker conversations — Demo Mode</h2><p>Synthetic listings and broker conversations. All messages stay local.</p></div>
       <button type="button" onClick={() => void start()} disabled={!available || busy || allStarted || shortlist.length === 0}>
         {busy ? "Working..." : "Run negotiation demo"}
       </button>
@@ -116,7 +116,7 @@ export function NegotiationDemo({ sessionId, listings, available = true }: {
       ? <DealComparison comparison={snapshot.comparison} /> : null}
     <div className="brokerGrid">
       {conversations.map((conversation) => <article className="brokerConversation" key={conversation.conversation_id} aria-label={`Conversation with ${conversation.broker_name}`}>
-        <header><h3>{conversation.broker_name} · Listing Agent</h3><p>{conversation.listing_name}</p><small>Simulated WhatsApp Conversation</small></header>
+        <header><h3>{conversation.broker_name} · Listing Agent</h3><p>{conversation.listing_name}</p><small>Synthetic broker conversation</small></header>
         <p className={`negotiationStatus ${conversation.status}`} role="status">{conversation.status.replaceAll("_", " ")} · Round {conversation.rounds}/{conversation.max_rounds}</p>
         <div className="brokerMessages" ref={node => { panels.current[conversation.conversation_id] = node; }} aria-label={`Messages with ${conversation.broker_name}`}>
           {(threads[conversation.conversation_id] ?? []).map((message) => <div className={`bubble ${message.direction}`} key={message.message_id}>

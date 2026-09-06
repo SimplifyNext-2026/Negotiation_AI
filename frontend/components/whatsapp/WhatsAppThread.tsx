@@ -41,7 +41,7 @@ export function WhatsAppThread({ listingId, facts, view = "thread", refreshVersi
 
   return (
     <div className="thread">
-      <p>Simulated WhatsApp Conversation</p>
+      <p>Synthetic broker conversation</p>
       {loadState.messages.map((message, index) => (
         <article className={`bubble ${message.direction}`} key={message.message_id ?? `${message.direction}-${message.created_at ?? index}`}>
           <div className="messageHeader">

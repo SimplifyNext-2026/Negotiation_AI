@@ -203,7 +203,11 @@ class NegotiationEngine:
             action, strategy = choose_action(session, session.last_offer, context, self.strategy)
 
         with self.store.transaction():
-            current = NegotiationSession.model_validate(self.store.negotiations[conversation_id])
+            raw = self.store.negotiations.get(conversation_id)
+            if raw is None:
+                # Reset removed this conversation while the strategy was deciding.
+                return False
+            current = NegotiationSession.model_validate(raw)
             if current.status != Status.ACTIVE or current.rounds != session.rounds:
                 # Resolved or advanced while the decision was being made.
                 return False

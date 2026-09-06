@@ -210,6 +210,11 @@ def handle_chat(
             ],
         }
 
+    with store.transaction():
+        return _search_results(session_id, policy, parser_source)
+
+
+def _search_results(session_id: str, policy: UserSearchPolicy, parser_source: str) -> dict:
     matches = filter_listings(
         list(store.listings.values()),
         policy,
@@ -281,6 +286,12 @@ def _is_greeting_only(message: str) -> bool:
 
 
 def list_session_listings(session_id: str | None = None) -> list[ListingCard]:
+    # One consistent connection rather than hundreds of per-field connections.
+    with store.transaction():
+        return _list_session_listings(session_id)
+
+
+def _list_session_listings(session_id: str | None = None) -> list[ListingCard]:
     listings = list(store.listings.values())
     if session_id is not None:
         policy = store.search_policies.get(session_id)
@@ -484,7 +495,8 @@ def start_outreach(
     session_id: str | None = None,
     messaging: MessagingAdapter | None = None,
 ) -> dict:
-    return _start_outreach(listing_ids, session_id, messaging)
+    with store.transaction():
+        return _start_outreach(listing_ids, session_id, messaging)
 
 
 def _start_outreach(
@@ -500,6 +512,15 @@ def _start_outreach(
     waiting: list[str] = []
 
     for listing_id in listing_ids:
+        existing = store.outreach.get(listing_id)
+        if existing is not None:
+            if existing.status == OutreachStatus.NO_CONSENT:
+                no_consent.append(listing_id)
+            elif existing.status == OutreachStatus.FAILED:
+                blocked.append(listing_id)
+            else:
+                waiting.append(listing_id)
+            continue
         listing = store.listings.get(listing_id)
         contact = store.contacts.get(listing_id)
         if not listing or not contact:
@@ -598,6 +619,21 @@ def _start_outreach(
     }
 
 
+def advance_outreach_replies(persistence: SQLiteStore = store) -> None:
+    """Consume due outreach replies through the generic messaging boundary."""
+    adapter = build_messaging_adapter(settings, persistence)
+    with persistence.transaction():
+        for listing_id in list(persistence.outreach):
+            message = adapter.receive_message(listing_id)
+            if message is not None:
+                ingest_inbound_reply(
+                    listing_id, message.message_id, message.body,
+                    received_at=message.created_at, channel=message.channel,
+                    reply_to_message_id=message.reply_to_message_id,
+                    persisted_message=message, persistence=persistence,
+                )
+
+
 def apply_demo_replies(path: Path | None = None) -> dict:
     reply_path = path or settings.data_dir / settings.demo_replies
     with reply_path.open(encoding="utf-8") as file:
@@ -640,13 +676,20 @@ def ingest_demo_reply(
     text: str,
     verified_at: str | None = None,
 ) -> dict:
-    return ingest_inbound_reply(
-        listing_id,
-        message_id,
-        text,
-        received_at=verified_at,
-        channel="SIMULATOR",
-    )
+    with store.transaction():
+        # Manual fixture application replaces an outstanding information reply;
+        # it must not leave a second automatic reply queued for the same enquiry.
+        if listing_id in store.pending_replies:
+            del store.pending_replies[listing_id]
+        existing = next((m for m in store.messages.get(listing_id, [])
+                         if m.direction == MessageDirection.INBOUND and m.body == text), None)
+        return ingest_inbound_reply(
+            listing_id,
+            existing.message_id if existing else message_id,
+            text,
+            received_at=verified_at,
+            channel="SIMULATOR",
+        )
 
 
 def ingest_inbound_reply(*args, persistence: SQLiteStore = store, **kwargs) -> dict:
@@ -696,6 +739,9 @@ def _ingest_inbound_reply(
         messages.append(
             ConversationMessage(
                 message_id=message_id,
+                listing_id=listing_id,
+                conversation_id=listing_id,
+                contact_id=store.contacts[listing_id].contact_id,
                 sender=ConversationSender.CONTACT,
                 direction=MessageDirection.INBOUND,
                 body=text,

@@ -17,7 +17,9 @@ _conversations = ThreadPoolExecutor(max_workers=8, thread_name_prefix="negotiati
 
 
 def tick() -> None:
+    from backend.app.orchestrator import advance_outreach_replies
     from backend.app.outreach.utility_followup import advance_utility_followups
+    advance_outreach_replies()
     try:
         advance_utility_followups()
     except Exception:

@@ -14,7 +14,7 @@ type FactLoadState =
 
 const DETAIL_TABS = [
   { key: "living", label: "Living Conditions" },
-  { key: "whatsapp", label: "WhatsApp" },
+  { key: "whatsapp", label: "Messages" },
   { key: "timeline", label: "Contact Timeline" }
 ] as const;
 
@@ -37,8 +37,6 @@ export function PropertyDetail({ id, listing, factRefreshVersion, conversationRe
   useEffect(() => {
     let isCurrent = true;
     setFactState({ status: "loading" });
-    setFollowUpMessage(null);
-    setFollowUpError(null);
 
     fetchListingFacts(listing.listing_id)
       .then((facts) => {
@@ -57,7 +55,11 @@ export function PropertyDetail({ id, listing, factRefreshVersion, conversationRe
     };
   }, [listing.listing_id, factRefreshVersion]);
 
-  useEffect(() => { setActiveDetail("living"); }, [listing.listing_id]);
+  useEffect(() => {
+    setActiveDetail("living");
+    setFollowUpMessage(null);
+    setFollowUpError(null);
+  }, [listing.listing_id]);
 
   const facts = factState.status === "ready" ? factState.facts : [];
   const needsFollowUp = facts.some((fact) => fact.needs_follow_up && !fact.auto_follow_up_pending);

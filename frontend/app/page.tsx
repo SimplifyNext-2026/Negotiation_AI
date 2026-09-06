@@ -140,7 +140,9 @@ export default function Page() {
 
   const refreshRealtimeListings = useCallback(async () => {
     const currentRequest = requestId.current;
-    const listings = await fetchListingCards(listingSessionIdRef.current ?? undefined);
+    const sessionId = listingSessionIdRef.current;
+    const results = await fetchListingCards(sessionId ?? undefined);
+    const listings = sessionId ? results.slice(0, 5) : results;
     if (currentRequest !== requestId.current) return;
     setListingState({ status: "ready", listings });
     setSelectedListingId((current) => (
@@ -151,7 +153,12 @@ export default function Page() {
   }, []);
 
   const refreshListingCard = useCallback(async (listingId: string) => {
+    // New facts can change the entire ranking. Keep the visible shortlist equal
+    // to the backend shortlist that the negotiation start validates.
+    if (listingSessionIdRef.current) return refreshRealtimeListings();
+    const currentRequest = requestId.current;
     const listing = await fetchListingCard(listingId, listingSessionIdRef.current ?? undefined);
+    if (currentRequest !== requestId.current) return;
     setListingState((current) => {
       if (current.status !== "ready") return current;
       const index = current.listings.findIndex((item) => item.listing_id === listingId);
@@ -160,7 +167,7 @@ export default function Page() {
       listings[index] = { ...listing, rank: current.listings[index].rank };
       return { status: "ready", listings };
     });
-  }, []);
+  }, [refreshRealtimeListings]);
 
   const handleDemoRepliesApplied = useCallback((result: DemoRepliesApplyResponse) => {
     setFollowUpListingIds(result.follow_up_required);
@@ -245,7 +252,7 @@ export default function Page() {
     const stream = openEventStream({
       onConnectionChange: setRealtimeState,
       onEvent: ({ type, payload }) => {
-        if (payload.listing_id && type !== "LISTING_MATCHED") {
+        if (payload.listing_id && type !== "LISTING_MATCHED" && type !== "AGENT_ACTIVITY") {
           scheduleListingRefresh(payload.listing_id, type);
         } else if (type === "LISTINGS_IMPORTED") {
           void refreshRealtimeListings().catch(() => undefined);
@@ -266,7 +273,7 @@ export default function Page() {
       <header className="topbar">
         <div>
           <h1>Rental Finder</h1>
-          <p>Approved listings workspace</p>
+          <p>Synthetic listings and brokers · Offline simulator</p>
         </div>
         <div className="topbarActions">
           <div className="liveStatus">

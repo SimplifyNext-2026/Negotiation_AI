@@ -1,24 +1,42 @@
 # Agentic Property Negotiation Platform
 
-This MVP uses a simulated WhatsApp-style messaging environment and does not connect to the real WhatsApp or Meta APIs.
+This MVP uses a deterministic local messaging simulator.
 
-The simulator makes the hackathon demo reliable: no external messaging dependency, no broker opt-in requirement, no credentials or phone numbers, deterministic scenario testing, and a focus on the Agentic AI negotiation workflow. All broker names and properties in the negotiation scenarios are synthetic.
+The simulator makes the hackathon demo reliable: no external messaging dependency, no external broker accounts or messaging credentials, deterministic scenario testing, and a focus on the Agentic AI negotiation workflow. All broker names and properties in the negotiation scenarios are synthetic.
 
 ## Run locally
 
 Use Python 3.12+ and Node.js 20+. From the repository root:
 
+Windows PowerShell:
+
+```powershell
+py -3 -m venv .venv
+npm run setup:backend
+npm ci
+$env:ANTHROPIC_API_KEY = ""
+npm run dev
+```
+
+macOS/Linux:
+
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r backend/requirements.txt
+npm run setup:backend
 npm ci
-cp .env.example .env
+export ANTHROPIC_API_KEY=""
 npm run dev
 ```
 
 Dependency installation needs package access once. After installation, the demo runs offline. The original listing photos are bundled locally under `frontend/public/listing-photos/`. Open **http://127.0.0.1:3000**. The backend is **http://127.0.0.1:8000**, with API documentation at `/docs`.
 
 To run separately:
+
+No `.env` file is needed. Optional settings are described in `.env.example`;
+an explicitly empty environment key overrides a locally configured LLM key.
+The npm Python commands select the Windows or POSIX interpreter inside `.venv`.
+Follow [the canonical judging guide](docs/simulator-validation.md) for the complete
+two-run scenario, expected outputs, timing, and recovery steps.
 
 ```bash
 # Terminal 1 — backend
@@ -79,7 +97,7 @@ The pre-existing repository implemented search, outreach and fact extraction, wi
 - `DATABASE_PATH`: optional SQLite path; default `data/negotiation_ai.sqlite3`.
 - The frontend sends `/api` requests through its own origin, so alternate ports and embedded previews work. It proxies them to `http://127.0.0.1:8000`; set `BACKEND_URL` in `frontend/.env.local` to change that address. `NEXT_PUBLIC_API_BASE` remains an optional direct API-origin override.
 
-Keep `ANTHROPIC_API_KEY` empty for offline use. The existing optional LLM requirement-parsing endpoints remain available independently; negotiation decisions and broker replies use local deterministic rules; chat uses the configured requirement parser. `httpx` remains required by those existing adapters and API tests. No messaging SDK is installed.
+Keep `ANTHROPIC_API_KEY` empty for offline use: chat and counteroffers then use deterministic rules. A configured key enables the optional LLM parser and counteroffer strategy; broker replies remain local. `httpx` remains required by those existing adapters and API tests. No messaging SDK is installed.
 
 ## Reset demo
 
@@ -123,7 +141,12 @@ When a broker says utilities are separate or leaves the utility amount unclear, 
 
 To try it locally, open West Coast Common Room, then use **Apply demo replies**. Its “utilities are separate” response triggers the question automatically, and the card updates without an approval click.
 
-The existing search, CSV imports, information-only outreach, manual fact-reply fixtures, and follow-up review endpoints remain available. They are separate from the automatic negotiation loop.
+Information-only outreach also receives queued replies automatically through the
+same messaging adapter and worker. Repeated starts reuse its persisted state
+until reset. **Apply demo replies** is an optional fixture shortcut, not required
+for the canonical flow; it replaces any pending information reply and does not
+duplicate a fixture already received. **Prepare follow-up** creates a review
+draft, not another sent message. Automatic utility clarification is separate.
 
 ## Tests
 

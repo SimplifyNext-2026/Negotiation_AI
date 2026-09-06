@@ -113,7 +113,8 @@ From the repository root, install dependencies once:
 python3 -m venv .venv
 .venv/bin/python -m pip install -r backend/requirements.txt
 npm ci
-cp .env.example .env
+# No .env is required; explicitly disable the optional LLM for offline use.
+export ANTHROPIC_API_KEY=""
 ```
 
 Keep the optional LLM key blank for offline use.
@@ -135,18 +136,13 @@ Click **Reset demo (demo only)** or call:
 curl -X POST http://127.0.0.1:8000/api/simulator/reset
 ```
 
-Reset clears searches, messages, facts, offers, sessions, actions, guardrail decisions, deals, broker states and pending replies. It restores the original 50 listings; starting the demo re-adds four broker scenario listings. Reload the browser after a command-line reset.
+Reset clears searches, messages, facts, offers, sessions, actions, guardrail decisions, deals, broker states and pending replies. It restores the original 50 listings and their synthetic contacts. Starting the demo negotiates the actual chat shortlist; it does not add the four scenario-test fixtures. Reload the browser after a command-line reset.
 
 ## Verification
 
-- Backend: **181 passed**, including 24 simulator/negotiation cases. One existing Starlette/AnyIO deprecation warning.
-- Browser: **10 passed**, including a complete negotiation, approval, reload and reset test with external requests blocked.
-- Frontend encoding and TypeScript checks: passed.
-- Next.js production build: passed.
-- Separate-process restart acceptance: **9/9 checks passed**.
-- Desktop and mobile conversation/approval layout: visually inspected; no horizontal overflow.
-- Source/config/documentation audit: removed integration references are absent, except filenames recorded in this deletion manifest.
-- `git diff --check`: passed.
+The initial refactor report is historical, not a current acceptance result.
+Use [the canonical simulator guide](simulator-validation.md) for Windows setup,
+the exact two-run judging flow, expected results, and current validation commands.
 
 Use one local backend worker. Pending replies and approvals survive restarts; concurrent duplicate starts and reply processing are tested. The optional LLM endpoints are separate from the offline negotiation demo.
 

@@ -3,6 +3,10 @@ import { expect, test } from "@playwright/test";
 test.describe("seeded end-to-end demo path", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
+  test.beforeEach(async ({ request }) => {
+    expect((await request.post("http://127.0.0.1:8000/api/simulator/reset")).ok()).toBe(true);
+  });
+
   test("moves from import and budget follow-up to confirmed facts and card state", async ({ page }) => {
     await page.route("https://images.unsplash.com/**", (route) => route.abort());
     await page.goto("/");
@@ -27,11 +31,14 @@ test.describe("seeded end-to-end demo path", () => {
 
     const listingCard = page.getByRole("article", { name: /Clementi Common Room/ });
     await expect(listingCard).toBeVisible();
+    // Completion legitimately leaves the Matches filter; keep the cycle visible.
+    await page.getByRole("button", { name: "All", exact: true }).click();
     await page.getByRole("button", { name: "View details for Clementi Common Room" }).click();
 
     await page.getByRole("button", { name: "Contact selected" }).click();
     await expect(page.getByText(/1 sent; 0 failed; 1 waiting/)).toBeVisible();
-    await expect(listingCard).toContainText("Contact: Waiting for reply");
+    // The automatic worker can already have replied before the next render.
+    await expect(listingCard).toContainText("Contact: Information complete");
 
     await page.getByRole("button", { name: "Apply demo replies" }).click();
     await expect(page.getByText("3 replies applied; 1 need follow-up; 0 skipped")).toBeVisible();
@@ -48,7 +55,7 @@ test.describe("seeded end-to-end demo path", () => {
     await expect(cookingRow).toContainText("Yes");
     await expect(cookingRow).toContainText("Confirmed");
 
-    await page.getByRole("tab", { name: "WhatsApp" }).click();
+    await page.getByRole("tab", { name: "Messages" }).click();
     await expect(page.locator(".bubble.outbound")).toContainText("Could you please confirm");
     await expect(page.locator(".bubble.inbound")).toContainText("Cooking is okay");
   });

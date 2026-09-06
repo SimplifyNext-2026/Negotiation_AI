@@ -89,6 +89,24 @@ def test_no_api_key_keeps_the_deterministic_counter():
     assert action == propose_action(session, offer, NegotiationContext())
 
 
+def test_reset_during_counter_choice_does_not_restore_stale_state(monkeypatch):
+    from backend.app.negotiation import engine as module
+    runner = engine()
+    session = runner.start('RESET', 'P01', terms())
+    assert runner._receive(session.conversation_id)
+
+    def reset_while_choosing(session, offer, context, strategy):
+        action = propose_action(session, offer, context)
+        store.reset()
+        return action, STRATEGY_RULES
+
+    monkeypatch.setattr(module, 'choose_action', reset_while_choosing)
+    assert runner._counter(session.conversation_id) is False
+    assert not store.negotiations
+    assert not store.messages
+    assert not store.pending_replies
+
+
 def test_a_provider_failure_falls_back_instead_of_stalling():
     session = engine().start('USER', 'P01', terms())
     offer = Offer(rent=3450)
